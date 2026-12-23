@@ -1,0 +1,152 @@
+"""Single RedRSI gate. Keep training output separate from the gate protocol."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from .score import Policy, compare, measure
+
+ROOT = Path(__file__).resolve().parents[1]
+# filename -> knob -> (environment key, default, inclusive minimum, maximum)
+KNOBS = {
+    "verl_rsi_rollout.json": {
+        "gpu_memory_utilization": ("VRSI_MEMORY", 0.5, 0.1, 0.9),
+        "max_num_seqs": ("VRSI_MAX_SEQS", 256, 1, 1024),
+    },
+    "verl_rsi_actor.json": {
+        "ppo_max_token_len_per_gpu": ("VRSI_ACTOR_TOKENS", 16384, 1024, 65536),
+        "log_prob_max_token_len_per_gpu": ("VRSI_LOGPROB_TOKENS", 16384, 1024, 65536),
+    },
+}
+SOURCES = ("verl/workers/rollout/sglang_rollout/", "verl/workers/engine/megatron/")
+
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args], text=True)
+
+
+def read_knobs(repo: Path) -> dict:
+    env = {}
+    for name, allowed in KNOBS.items():
+        path = repo / name
+        if path.is_symlink():
+            raise ValueError("symlink rejected: " + name)
+        values = json.loads(path.read_text()) if path.exists() else {}
+        if not isinstance(values, dict) or set(values) - allowed.keys():
+            raise ValueError(f"invalid keys in {name}, allowed: {list(allowed)}")
+        for key, (var, default, low, high) in allowed.items():
+            value = values.get(key, default)
+            if type(value) is not type(default) or not low <= value <= high:
+                raise ValueError(f"{key} must be {type(default).__name__} in [{low}, {high}]")
+            env[var] = str(value)
+    return env
+
+
+def validate_tree(repo: Path, cfg: dict, baseline: bool):
+    if not (repo / ".git").exists() or not (repo / "verl/__init__.py").is_file():
+        raise ValueError("not a veRL worktree")
+    base = cfg["base"]
+    # Include ignored files so a shadow module cannot slip past the change check.
+    extras = git(repo, "ls-files", "--others", "-z")
+    diff = git(repo, "diff", "--no-renames", "--name-only", "-z", base, "--")
+    files = set((diff + extras).split("\0")) - {""}
+    if baseline:
+        if files or git(repo, "rev-parse", "HEAD").strip() != base:
+            raise ValueError("baseline must use the clean initial commit")
+    elif not extras and not git(repo, "diff", "--name-only", "HEAD", "--"):
+        raise ValueError("no candidate edits to evaluate")
+    digests = {}
+    for name in files:
+        path = repo / name
+        if not path.is_file() or path.resolve() != path:
+            raise ValueError(f"missing or linked candidate file: {name}")
+        digests[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        if name in KNOBS:
+            continue
+        if cfg["allow_source_edits"] and name.startswith(SOURCES) and name.endswith(".py"):
+            continue
+        raise ValueError(f"out-of-scope edit: {name}")
+    return read_knobs(repo), digests
+
+
+def dump(path, payload, mode="w"):
+    with path.open(mode, encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, allow_nan=False)
+        f.write("\n")
+
+
+def evaluate(repo, rung, phase):
+    run = Path(os.environ["REDRSI_RUN_DIR"]).resolve()
+    target = run / "target"
+    if (run != Path(os.environ["VRSI_RUN_DIR"]) or
+            target != Path(os.environ["REDRSI_TARGET_REPO"]).resolve() or
+            rung not in ("full", "probe")):
+        raise ValueError("wrong gate invocation")
+    cfg = json.loads((run / "adapter.json").read_text())
+    policy = Policy(**cfg["policy"])
+    if os.environ.get("CUDA_VISIBLE_DEVICES") != cfg["gpus"]:
+        raise ValueError("candidate device set differs from baseline")
+    ref = run / "baseline.json"
+    initial = repo == target and rung == "full" and phase == "auto" and not ref.exists()
+    if not initial and (not ref.is_file() or not repo.is_relative_to(run / "worktrees")):
+        raise ValueError("a candidate needs the original baseline and an isolated worktree")
+    prefix = "baseline" if initial else rung
+    trial = Path(tempfile.mkdtemp(dir=run / "trials", prefix=prefix + "-"))
+    knobs, files = validate_tree(repo, cfg, initial)
+    if not initial:
+        if git(repo, "rev-parse", "HEAD") != git(target, "rev-parse", "HEAD"):
+            raise ValueError("candidate must not commit changes")
+        if not cfg["allow_source_edits"] and knobs == read_knobs(target):
+            raise ValueError("no change to effective settings")
+    dump(trial / "settings.json", dict(worktree=str(repo), rung=rung, knobs=knobs, files=files))
+    env = dict(os.environ)
+    for key in ("OPENAI_API_KEY", "CODEX_API_KEY", "ANTHROPIC_API_KEY", "RELAX_BEARER_TOKEN",
+                "GITHUB_TOKEN", "GH_TOKEN", "REDRSI_MEMORY_SKILL_TOKEN"):
+        env.pop(key, None)
+    env.update(cfg["workload"])
+    import_paths = [str(repo)]
+    if env.get("VRSI_TRAIN_PYTHONPATH"):
+        import_paths.append(env["VRSI_TRAIN_PYTHONPATH"])
+    env.update(knobs, VERL_RSI_OUTPUT_DIR=str(trial), PYTHONPATH=os.pathsep.join(import_paths),
+               PYTHONDONTWRITEBYTECODE="1", GPUS_PER_NODE=str(policy.devices),
+               TOTAL_STEPS=str(policy.steps))
+    log = trial / "train.log"
+    with log.open("wb") as f:
+        proc = subprocess.run(["bash", str(ROOT / "examples/grpo_megatron_sglang.sh")],
+                              cwd=repo, env=env, stdout=f, stderr=subprocess.STDOUT)
+    if proc.returncode:
+        raise RuntimeError(f"training exited {proc.returncode}, see {log}")
+    if validate_tree(repo, cfg, initial) != (knobs, files):
+        raise ValueError("candidate changed during training")
+    stats = measure(log, policy)
+    if initial:
+        dump(ref, stats, "x")
+    result = compare(json.loads(ref.read_text()), stats, policy)
+    result["details"]["log"] = str(log)
+    result["details"]["strategies"] = [k.removeprefix("VRSI_") + "=" + v for k, v in knobs.items()]
+    dump(trial / "result.json", {"metrics": result, "stats": stats})
+    for i, row in enumerate(stats["rows"], 1):
+        print("GATE_CURVE", json.dumps({"step": i, "train/loss": row["loss"],
+                                         "reward/mean": row["reward"], "train/kl": row["kl"]}))
+    return result
+
+
+def main():
+    try:
+        repo, rung, phase = sys.argv[1:]
+        result = evaluate(Path(repo).resolve(), rung, phase)
+    except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as exc:
+        print(str(exc), file=sys.stderr)
+        result = dict(smoke_ok=False, parity_ok=False, accepted=False, primary_score=0,
+                      speedup=0, details={"error": str(exc)})
+    print("GATE_METRIC", json.dumps(result, allow_nan=False))
+    return 0 if result["accepted"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

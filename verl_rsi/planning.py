@@ -22,7 +22,8 @@ def plan(client, memory, cfg, target, step, best, recent, timeout_s):
         # Only the parameter choices are fixed. The normal gate measures every trial.
         proposals = {"explore_0": {"max_num_seqs": 16}, "explore_1": {"ppo_max_token_len_per_gpu": 4096}}
         return {"plan_response": json.dumps(proposals), "hits": [], "observations": seen}
-    objective = f"veRL GRPO {backend.label} Megatron {cfg['goal']}"
+    platform = "Ascend NPU with MindSpeed" if cfg.get("device") == "npu" else "CUDA"
+    objective = f"veRL GRPO {backend.label} Megatron on {platform} {cfg['goal']}"
     hits = memory.query(f"{objective} {seen['largest_reported_phase'] or ''}", step=step, top_k=5)
     prompt = (
         f"Plan round {step} for {objective}. Read only. No training or file changes.\n"
@@ -49,7 +50,7 @@ def explore(client, cfg, node, worktree: Path, step, plan_response):
     backend = ROLLOUTS[cfg["rollout_backend"]]
     index = int(node.id.rsplit("_", 1)[-1])
     filename = list(KNOBS)[index]
-    source = backend.source_dirs[index]
+    source = " or ".join(backend.branch_dirs(cfg.get("device", "cuda"))[index])
     definitions = KNOBS[filename]
     bounds = {key: [lower, upper] for key, (_, _, lower, upper) in definitions.items()}
     values = read_knobs(worktree)
@@ -61,7 +62,7 @@ def explore(client, cfg, node, worktree: Path, step, plan_response):
         return {"summary": json.dumps(changes)}
     prompt = (
         f"You are Explorer {chr(96)}{node.id}{chr(96)} ({node.role}), round {step}. "
-        f"Optimize veRL GRPO ({backend.label} + Megatron). Goal: {cfg['goal']}.\n"
+        f"Optimize veRL GRPO ({backend.label} + Megatron). Device: {cfg.get('device', 'cuda')}. Goal: {cfg['goal']}.\n"
         f"Planner advice:\n{plan_response[:5000]}\n"
         f"Your only config is {filename}. Current values: {json.dumps(current)}. "
         f"Allowed inclusive ranges: {json.dumps(bounds)}. Use a float for gpu_memory_utilization, "
@@ -95,6 +96,7 @@ def check_scope(cfg, branch, modified):
     """Check changes against this branch, not only the campaign-wide allowlist."""
     index = int(branch.rsplit("_", 1)[-1])
     backend = ROLLOUTS[cfg["rollout_backend"]]
+    directories = backend.branch_dirs(cfg.get("device", "cuda"))[index]
     return all(path == list(KNOBS)[index] or
-               (cfg["allow_source_edits"] and path.startswith(backend.source_dirs[index])
+               (cfg["allow_source_edits"] and path.startswith(directories)
                 and path.endswith(".py")) for path in modified)

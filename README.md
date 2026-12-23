@@ -6,23 +6,27 @@ HV-RSI 用来给 **veRL 强化学习训练**做性能调优。它测量一次基
 
 | 我想做什么 | 入口 | 结果来源 |
 | --- | --- | --- |
-| 在公网 GPU 容器试跑小模型 | [单卡试跑指南](docs/cloud.md) | veRL 真实训练日志，GPU 端到端尚待验证 |
+| 在昇腾 NPU 上试跑小模型 | [昇腾容器与操作指南](docs/ascend.md) | veRL 训练日志，NPU 端到端尚待验证 |
+| 使用已有 CUDA 环境 | [GPU 容器指南](docs/cloud.md) | veRL 训练日志，GPU 端到端尚待验证 |
 | 在本机看调优流程 | [离线演示](docs/quickstart.md) | 模拟日志，仅用于演示 |
 
-### 单卡 Qwen3-0.6B + GSM8K
+### 昇腾 NPU · Qwen3-0.6B + GSM8K
 
-使用 `verlai/verl:uv.cu130.dev5` 镜像，先确认宿主机驱动和 GPU 透传。脚本准备 veRL v0.10.0、SGLang 和 Megatron，目标是优化 GRPO 吞吐。首次下载和运行会占用容器资源。以下命令无需调优模型 API Key。
+先选[配好昇腾 veRL 的容器镜像](docs/ascend.md#1-开机前选镜像)。默认用一个逻辑 NPU、SGLang 和 MindSpeed 适配的 Megatron。下面的命令无需调优模型 API Key。
 
 ```bash
-cd /workspace
 git clone https://github.com/Blessycat/HV-RSI.git
 cd HV-RSI
-bash examples/cloud_grpo.sh check
-bash examples/cloud_grpo.sh prepare
-bash examples/cloud_grpo.sh baseline
+export HV_NPUS=0
+export HV_ROLLOUT=sglang
+bash examples/ascend_grpo.sh check
+bash examples/ascend_grpo.sh prepare
+bash examples/ascend_grpo.sh baseline
 ```
 
-确认基线有 3 步完整指标后，运行 `bash examples/cloud_grpo.sh grid` 测两组固定参数。也可配置模型服务后运行 `bash examples/cloud_grpo.sh tune` 让 Agent 提方案。两者都会重测基线，最多再启动 4 次训练。请先阅读[资源建议、计费注意事项及日志位置](docs/cloud.md)。
+确认基线有 3 步完整指标后，运行 `bash examples/ascend_grpo.sh grid` 实测两组固定参数。也可配置模型服务后运行 `bash examples/ascend_grpo.sh tune` 让 Agent 提方案。两者都会重测基线，最多再启动 4 次训练。
+
+一张双 Die A3 若映射为 0 和 1，可在检查前设置 `export HV_NPUS=0,1`。使用 vLLM-Ascend 时需换用匹配的镜像，并设置 `export HV_ROLLOUT=vllm`。支持提前挂载模型和数据。
 
 ### 离线演示（模拟数据）
 
@@ -51,12 +55,12 @@ python3 -m verl_rsi ui --out ./runs/quickstart
 | 调优控制 | HV-RSI 内置多 Agent、DAG 调度、Git 工作树隔离、经验检索、评测和工作流演化 |
 | 强化学习 | [veRL v0.10.0](https://github.com/verl-project/verl/tree/v0.10.0) 的 GRPO 训练流程 |
 | 推理后端 | 默认 SGLang，可选 vLLM。一次实验固定一种 |
-| 训练后端 | Actor 和 Reference 都用 Megatron |
+| 训练后端 | Actor 和 Reference 都用 Megatron，昇腾通过 MindSpeed 适配 |
 | 调优方案 | Codex CLI、OpenAI 兼容 API、Anthropic 兼容 API，或免密钥的单轮固定参数试验 |
 
 HV-RSI 直接包含从 [RedRSI-RL](https://github.com/redai-studio/RedRSI-RL/tree/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e) 移植和改写的通用代码。普通克隆即可获得完整控制器，无需下载或安装 RedRSI-RL。[模型服务接入](docs/agents.md) · [来源说明](NOTICE)
 
-**验证范围**　训练配方针对单机 CUDA、训推共卡、TP=1。每个候选启动独立的 veRL 训练进程。当前用 CPU 模拟训练验证了控制流程，并用 veRL v0.10.0 的真实配置和日志格式做了兼容性测试。两套后端还需要在 GPU 上跑训练，暂未实现常驻引擎热调优。
+**验证范围**　训练配方针对单机、训推共卡、TP=1。每个候选启动独立的 veRL 训练进程。当前用 CPU 测试控制流程，并用 veRL v0.10.0、v0.9.1 的配置和日志格式做了兼容性测试。NPU 和 GPU 实机训练都待验证，暂未实现常驻引擎热调优。
 
 ## 安装
 
@@ -67,7 +71,7 @@ python3 -m pip install -e .
 hv-rsi --help
 ```
 
-只查看已有实验、对比日志或运行 CPU 测试，可以跳过训练环境。需要实际训练时，在装好 PyTorch、Ray、Megatron、相应推理引擎及 CUDA 扩展的 veRL 环境内安装 HV-RSI。`--verl` 指向待调优的干净 Git 工作区。运行时会复制指定提交，随后只在副本上改代码和提交。
+只查看已有实验、对比日志或运行 CPU 测试，可以跳过训练环境。需要实际训练时，请使用装好相应硬件扩展、训练引擎和推理后端的 veRL 环境。`--verl` 指向待调优的干净 Git 工作区。运行时会复制指定提交，随后只在副本上改代码和提交。
 
 ```bash
 # 如已有对应版本的 veRL，可以直接设置 VERL_SRC
@@ -89,6 +93,8 @@ python "$VERL_SRC/examples/data_preprocess/gsm8k.py" --local_save_dir "$HOME/dat
 
 ## 选择推理后端
 
+通用 CLI 通过 `--npus 0,1` 选择昇腾，通过 `--gpus 0,1` 选择 CUDA，二者互斥。YAML 对应字段为 `npus` 或 `gpus`。昇腾任务使用独立的 `experience_bank.npu.sglang.json` 或 `experience_bank.npu.vllm.json`。下表列出原有 CUDA 经验库。
+
 | 运行方式 | rollout | Actor 和 Reference | 本地经验库 |
 | --- | --- | --- | --- |
 | 省略参数或 `--rollout-backend sglang` | SGLang | Megatron | `<out>/experience_bank.json` |
@@ -106,8 +112,8 @@ ROLLOUT=sglang
 在准备好训练环境后，下面的 [YAML 模板](verl_rsi/resources/recipe.yaml) 将使用上面设置的 `VERL_SRC`。先检查卡号和模型服务。若要使用 vLLM，只需要在相应训练环境里把 `rollout_backend` 设为 `vllm`。相对路径按配方所在的目录解析。模板不会覆盖已有文件。
 
 ```bash
-hv-rsi init hv-rsi.yaml
-# 只检查本地路径、配置和训练依赖，不启动 GPU 或调用模型
+hv-rsi init --npus 0 hv-rsi.yaml
+# 只检查本地路径、配置和训练依赖，不启动训练或调用模型
 hv-rsi up hv-rsi.yaml --check-only --baseline-only
 # 检查通过后再实际运行基线
 hv-rsi up hv-rsi.yaml --baseline-only
@@ -122,7 +128,7 @@ hv-rsi up hv-rsi.yaml
 
 ```bash
 hv-rsi baseline --rollout-backend "$ROLLOUT" --verl "$VERL_SRC" \
-  --gpus 0,1 --steps 5 --warmup 1 --out ./runs
+  --npus 0,1 --steps 5 --warmup 1 --out ./runs
 ```
 
 默认每批 8 条 prompt，每条生成 4 个回答，输入和输出分别限制 512 token。不续训、不保存 checkpoint、不跑验证集评估。基线输出整机和单卡吞吐。若启动失败，先看本次运行目录下 `trials/baseline-*/train.log`。
@@ -133,7 +139,7 @@ hv-rsi baseline --rollout-backend "$ROLLOUT" --verl "$VERL_SRC" \
 
 ```bash
 hv-rsi run --rollout-backend "$ROLLOUT" --verl "$VERL_SRC" \
-  --gpus 0,1 --rounds 3 --steps 5 --warmup 1 --probe-steps 3 \
+  --npus 0,1 --rounds 3 --steps 5 --warmup 1 --probe-steps 3 \
   --probe-min-speedup 0.90 --adaptive --timeout 3600 --out ./runs
 ```
 
@@ -141,7 +147,7 @@ hv-rsi run --rollout-backend "$ROLLOUT" --verl "$VERL_SRC" \
 
 默认跑 1 轮，初筛和复验步数相同，初筛不设最低加速比。默认保留两个探索分支。`--adaptive` 允许根据失败率和资源利用调整为一到两个分支。`--fixed-workflow` 可以关闭所有工作流变化。
 
-每个新 `run` 都会重新测基线。`--timeout` 按每个训练进程计秒。`--gpus` 支持 1、2、4、8、16 个互不重复的数字 ID。训练数据量要够跑完指定步数。可以用 `CODEX_MODEL` 选择模型，用 `CODEX_BIN` 指定 CLI 的绝对路径。使用 HTTP 模型服务可换成 `--agent openai` 或 `--agent anthropic`，见 [Agent 接入说明](docs/agents.md)。
+每个新 `run` 都会重新测基线。`--timeout` 按每个训练进程计秒。`--npus` 支持从 0 开始的 1、2、4、8、16 个连续逻辑设备。`--gpus` 支持相同数量的互不重复的数字 ID。训练数据量要够跑完指定步数。可以用 `CODEX_MODEL` 选择模型，用 `CODEX_BIN` 指定 CLI 的绝对路径。使用 HTTP 模型服务可换成 `--agent openai` 或 `--agent anthropic`，见 [Agent 接入说明](docs/agents.md)。
 
 默认小批量适合检查链路，可能根本触及不到并发或组批上限。做性能实验前，请换成有代表性的 `TRAIN_BATCH_SIZE` 和 `ROLLOUT_N`，再固定这些值。两者乘积需能被卡数整除。多个并发实验请分开 `--out` 目录和卡组。
 
@@ -207,7 +213,7 @@ hv-rsi export "$RUN" --out ./report.zip
 
 ```bash
 hv-rsi baseline --verl "$RUN/target" --rollout-backend "$ROLLOUT" \
-  --gpus 0,1 --steps 5 --warmup 1 --out ./recheck
+  --npus 0,1 --steps 5 --warmup 1 --out ./recheck
 ```
 
 `best.patch` 是相对初始 veRL 提交的累计差异。如果把配置移入已有训练脚本，请按照[训练配方](verl_rsi/resources/grpo_megatron.sh)映射成 Hydra 参数。仅将两个 JSON 文件放进原生 veRL 目录不会改变其运行参数。

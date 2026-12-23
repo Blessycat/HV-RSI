@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from importlib.machinery import PathFinder
+from importlib import metadata
 import math
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import subprocess
 import sys
 
 from .core.controller import validate_agent
+from .devices import npu_version, training_paths, validate_npus
 from .runner import check_inputs
 
 
@@ -34,6 +36,16 @@ def _clean_checkout(repo: Path) -> bool:
         status = subprocess.run([*git, "status", "--porcelain"], capture_output=True, check=True, timeout=10)
         return not status.stdout
     except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _editable(name):
+    # Some Ascend images install via PEP 660 meta path finders instead of
+    # directories discoverable by PathFinder. Only a runtime import proves ABI compatibility.
+    dist = {"megatron.core": "megatron-core", "megatron.bridge": "megatron-bridge"}.get(name, name)
+    try:
+        return bool(metadata.version(dist))
+    except metadata.PackageNotFoundError:
         return False
 
 
@@ -76,12 +88,26 @@ def check(args, policy, *, baseline_only=False):
 
     # The gate replaces the caller's PYTHONPATH with the checkout and optional training paths.
     inherited = set(os.getenv("PYTHONPATH", "").split(os.pathsep))
-    extra = os.getenv("VRSI_TRAIN_PYTHONPATH", "").split(os.pathsep)
+    npu = args.npus is not None
+    extra = training_paths(npu).split(os.pathsep)
     paths = [str(args.verl), *(p for p in extra if os.path.isabs(p)),
              *(p for p in sys.path if p not in inherited and p != os.getcwd())]
-    packages = ("torch", "ray", "hydra", "transformers", "pyarrow", "megatron.core", "megatron.bridge",
-                "transfer_queue", "torchdata", "tensordict", "transformer_engine", "flash_attn", args.rollout_backend)
-    missing = [name for name in packages if not _available(name, paths)]
+    packages = ("torch", "ray", "hydra", "transformers", "pyarrow", "megatron.core",
+                "transfer_queue", "torchdata", "tensordict", args.rollout_backend)
+    if npu:
+        version = None
+        try:
+            validate_npus(args.npus)
+            version = npu_version(args.verl)
+            record("ascend", True, "", f"Ascend NPU {args.npus}, veRL {version}")
+        except (ValueError, OSError) as exc:
+            record("ascend", False, str(exc))
+        legacy = version == "0.9.1" and args.rollout_backend == "sglang"
+        packages += ("torch_npu", "mindspeed", "mbridge" if legacy else "megatron.bridge")
+        packages += ("vllm_ascend" if args.rollout_backend == "vllm" else "sgl_kernel_npu",)
+    else:
+        packages += ("megatron.bridge", "transformer_engine", "flash_attn")
+    missing = [name for name in packages if not _available(name, paths) and not (npu and _editable(name))]
     record("packages", not missing, "请切换到 veRL 训练环境或检查 VRSI_TRAIN_PYTHONPATH，缺少 " + ", ".join(missing),
            "可找到 " + ", ".join(packages))
 
@@ -95,5 +121,5 @@ def check(args, policy, *, baseline_only=False):
                 "请按 docs/agents.md 检查 Codex CLI 路径，或 HTTP 服务的模型、地址和密钥配置")
         record("agent", valid, hint)
     return dict(accepted=all(c["ok"] for c in checks), checks=checks, rollout_backend=args.rollout_backend,
-                training_backend="megatron", baseline_only=baseline_only,
-                scope="只检查本地文件、配置和模块路径。GPU、依赖兼容性、训练数据内容和 Agent 服务连通性尚未验证。")
+                training_backend="megatron", device="npu" if npu else "cuda", baseline_only=baseline_only,
+                scope="只检查本地文件、配置和模块路径。加速卡、依赖兼容性、训练数据内容和 Agent 服务连通性尚未验证。")

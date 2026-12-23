@@ -12,6 +12,7 @@ import sys
 import tempfile
 
 from .backends import ROLLOUTS
+from .devices import npu_version, validate_npus
 from .core.controller import RSIController, validate_agent
 from .core.metrics_schema import build_metrics_schema, save_metrics_schema
 from .core.storage import dump, locked
@@ -29,8 +30,8 @@ def profile(cfg, run):
     workflow["evolution_policy"].update(
         bubble_prune_threshold_s=150.0, min_fork_width=1 if cfg["adaptive"] else 2, plateau_expand_fork=cfg["adaptive"],
         enable_self_evolution=cfg["evolve"])
-    scopes = [[name] + ([src + "**/*.py"] if cfg["allow_source_edits"] else [])
-              for name, src in zip(KNOBS, backend.source_dirs, strict=True)]
+    scopes = [[name] + [src + "**/*.py" for src in dirs if cfg["allow_source_edits"]]
+              for name, dirs in zip(KNOBS, backend.branch_dirs(cfg.get("device", "cuda")), strict=True)]
     for node in workflow["nodes"]:
         kind = node["type"]
         if kind in ("explore", "probe"):
@@ -84,8 +85,12 @@ def prepare(args, policy, *, simulation=False):
         raise ValueError("need a positive batch, ROLLOUT_N >= 2 and answers divisible by device count")
     base = git(repo, "rev-parse", "HEAD").strip()
     backend = ROLLOUTS[args.rollout_backend]
-    cfg = dict(format_version=2, **backend.metadata, base=base, policy=asdict(policy), inputs=inputs,
-               workload=dict(TRAIN_BATCH_SIZE=str(batch), ROLLOUT_N=str(n)), gpus=args.gpus,
+    devices = dict(device="cuda", gpus=args.gpus)
+    if args.npus is not None:
+        validate_npus(args.npus)
+        devices = dict(device="npu", npus=args.npus, verl_version=npu_version(repo))
+    cfg = dict(format_version=2, **backend.metadata, **devices, base=base, policy=asdict(policy), inputs=inputs,
+               workload=dict(TRAIN_BATCH_SIZE=str(batch), ROLLOUT_N=str(n)),
                timeout=args.timeout, probe_steps=probe_steps, probe_min_speedup=args.probe_min_speedup,
                rounds=args.rounds, goal=args.goal, adaptive=args.adaptive, evolve=not args.fixed_workflow,
                agent=args.agent, model=args.model, allow_source_edits=args.allow_source_edits, checks={})
@@ -129,7 +134,7 @@ def launch(args, policy):
                                           baseline_metrics=result))
             if not result["accepted"]:
                 raise RuntimeError("baseline failed: " + (result.get("stderr") or str(result["details"])))
-            return dict(**ROLLOUTS[cfg["rollout_backend"]].metadata, run=str(run),
+            return dict(**ROLLOUTS[cfg["rollout_backend"]].metadata, run=str(run), device=cfg["device"],
                         tokens_per_s=result["tokens_per_s"], per_device_tps=result["details"]["per_device_tps"],
                         step_time_s=result["step_time_s"], warnings=result["details"]["warnings"],
                         phase_seconds=result["details"]["phase_seconds"])
@@ -148,6 +153,8 @@ def resume(run, rounds=None):
         if cfg != checkpoint.get("config") or cfg.get("format_version") != 2:
             raise ValueError("experiment configuration differs from checkpoint")
         check_inputs(cfg["inputs"])
+        if cfg.get("device") == "npu":
+            validate_npus(cfg["npus"])
         validate_agent(cfg)
         budget = rounds if rounds is not None else checkpoint["state"]["max_steps"]
         if budget <= checkpoint["state"]["current_step"]:

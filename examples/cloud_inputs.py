@@ -1,4 +1,5 @@
 """Sanity-check the public Qwen3 / GSM8K inputs before starting Ray."""
+import argparse
 import hashlib
 import json
 import os
@@ -26,7 +27,14 @@ def inspect_split(path, split, score):
         return {"rows": count, "sha256": hashlib.file_digest(f, "sha256").hexdigest()}
 
 
-def main():
+def download():
+    from huggingface_hub import snapshot_download
+    snapshot_download("Qwen/Qwen3-0.6B", revision="c1899de289a04d12100db370d81485cdf75e47ca",
+                      local_dir=os.environ["MODEL_PATH"],
+                      allow_patterns=["*.json", "*.safetensors", "*.txt", "*.jinja", "*.model", "LICENSE"])
+
+
+def main(manifest=None):
     from safetensors import safe_open
     from transformers import AutoTokenizer
     from verl.utils.reward_score.gsm8k import compute_score
@@ -38,13 +46,20 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(str(model), local_files_only=True, trust_remote_code=False)
     tokenizer.apply_chat_template([{"role": "user", "content": "1 + 2?"}], tokenize=True,
                                   add_generation_prompt=True, enable_thinking=False)
-    report = {"model": "Qwen/Qwen3-0.6B", "dataset": "openai/gsm8k",
+    report = {"model": str(model), "dataset": "openai/gsm8k",
               "train": inspect_split(Path(os.environ["TRAIN_FILE"]), "train", compute_score),
               "test": inspect_split(Path(os.environ["VAL_FILE"]), "test", compute_score)}
     text = json.dumps(report, indent=2)
-    (model.parent / "inputs.json").write_text(text + "\n")
+    (manifest or model.parent / "inputs.json").write_text(text + "\n")
     print(text)
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--download", action="store_true", help="download the pinned Qwen3 weights and tokenizer")
+    parser.add_argument("--manifest", type=Path)
+    args = parser.parse_args()
+    if args.download:
+        download()
+    else:
+        main(args.manifest)

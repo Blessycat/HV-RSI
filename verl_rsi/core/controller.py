@@ -12,6 +12,7 @@ import time
 from .. import planning
 from ..agents.client import CodexClient, CodexConfig
 from ..backends import ROLLOUTS
+from ..devices import selection
 from ..evaluation.gate_runner import execute_single_gate, rejected
 from ..gate import read_knobs, validate_tree
 from .control import read_commands
@@ -45,13 +46,14 @@ class RSIController:
         self.max_steps = cfg["rounds"]
         self.target = run / "target"
         self.backend = ROLLOUTS[cfg["rollout_backend"]]
-        bank = run / "demo_memory.json" if cfg.get("simulation") else self.backend.bank_path(run.parent)
+        self.device, ids = selection(cfg)
+        bank = run / "demo_memory.json" if cfg.get("simulation") else self.backend.bank_path(run.parent, self.device)
         self.memory = MemoryBank(bank, run)
         self.client = client
         if cfg["agent"] != "grid" and client is None:
             self.client = CodexClient(agent_config(cfg, run))
         self.scheduler = DAGResourceScheduler(target_repo=self.target, run_dir=run,
-                                              gpu_pool=list(map(int, cfg["gpus"].split(","))))
+                                              gpu_pool=list(map(int, ids.split(","))))
         self.mvcc = self.scheduler.mvcc
         history = run / "workflow_history"
         self.evolver = WorkflowEvolver(run / "workflow.yaml", history, history, self.target)
@@ -86,7 +88,7 @@ class RSIController:
         self.state.update(status=status, current_phase=phase, max_steps=self.max_steps,
                           workflow_version=self.workflow["version"], updated_at=time.time(),
                           best_commit=self.state["verified_best_commit"],
-                          agent=self.cfg["agent"], codex_usage=self._usage(), **self.backend.metadata)
+                          agent=self.cfg["agent"], device=self.device, codex_usage=self._usage(), **self.backend.metadata)
         dump(self.root / "state.json", self.state)
         if checkpoint:
             dump(self.root / "checkpoint.json", dict(state=self.state, workflow=self.workflow,
@@ -136,7 +138,7 @@ class RSIController:
                 raise RuntimeError("baseline changed during the campaign")
             else:
                 result = execute_single_gate(self.root, worktree, self.cfg,
-                                             "probe" if probe else "full", "perf", ns.to_env_overrides())
+                                             "probe" if probe else "full", "perf", ns.to_env_overrides(self.device))
             if result["accepted"]:
                 self._check_candidate(worktree, result)
             out.update(eval=result, speedup=result.get("speedup", 0), branch_id=node.branch_id or node.id,
@@ -182,7 +184,7 @@ class RSIController:
         self.memory.write_lesson(step=step, task_name=f"veRL GRPO {self.backend.label} Megatron",
                                  title=f"Round {step} {verdict} {self.backend.label} Megatron",
                                  summary=summary, outcome=verdict, speedup=completed["verify_full"]["speedup"],
-                                 tags=[self.backend.name, "megatron", "grpo", verdict])
+                                 tags=[self.device, self.backend.name, "megatron", "grpo", verdict])
 
     def _round(self, step):
         self._persist("running", "search")
@@ -227,7 +229,7 @@ class RSIController:
             patch = self.root / "best.patch"
             patch.write_bytes(subprocess.check_output(["git", "-C", str(self.target), "diff", "--binary",
                                                         self.cfg["base"], best, "--"]))
-        summary = dict(**self.backend.metadata, run=str(self.root), status=status, agent=self.cfg["agent"],
+        summary = dict(**self.backend.metadata, run=str(self.root), status=status, agent=self.cfg["agent"], device=self.device,
                        base=self.cfg["base"], verified_best=best, improved=bool(patch),
                        measured_candidates=self.state["measured_candidates"],
                        speedup=self.state["best_metrics"]["speedup"], patch=str(patch) if patch else None,

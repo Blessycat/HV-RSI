@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.storage import dump
+from ..devices import selection, training_paths, validate_npus, visibility
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[2]
 
@@ -192,9 +193,15 @@ def execute_single_gate(run: Path, repo: Path, cfg: dict, rung="full", phase="au
             env.pop(name)
     for name in ("PYTHONPATH", "GH_TOKEN", "GITHUB_TOKEN", "BASH_ENV", "PYTHONHOME"):
         env.pop(name, None)
-    env.update(VRSI_PYTHON=sys.executable, VRSI_RUN_DIR=str(run),
-               VRSI_ROLLOUT_BACKEND=cfg["rollout_backend"], HV_RSI_TARGET=str(run / "target"),
-               CUDA_VISIBLE_DEVICES=cfg["gpus"])
+    device, ids = selection(cfg)
+    if device == "npu":
+        validate_npus(ids)
+        env.pop("CUDA_VISIBLE_DEVICES", None)
+        env.pop("CUDA_DEVICE_MAX_CONNECTIONS", None)
+        env["VRSI_TRAIN_PYTHONPATH"] = training_paths(True)
+    env.update(VRSI_PYTHON=sys.executable, VRSI_RUN_DIR=str(run), VRSI_DEVICE=device,
+               VRSI_ROLLOUT_BACKEND=cfg["rollout_backend"], HV_RSI_TARGET=str(run / "target"))
+    env[visibility(device)] = ids
     env.update(env_overrides or {})
     started = time.monotonic()
     args = [str(repo), rung, phase]

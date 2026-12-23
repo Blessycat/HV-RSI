@@ -7,25 +7,30 @@ import os
 from pathlib import Path
 
 from .core.yaml_lite import load_yaml_file
+from .devices import validate_npus
 
 TEMPLATE = Path(__file__).resolve().parent / "resources/recipe.yaml"
-_JOB = {"verl": str, "out": str, "gpus": str, "rollout_backend": str, "steps": int, "warmup": int,
+_JOB = {"verl": str, "out": str, "gpus": str, "npus": str, "rollout_backend": str, "steps": int, "warmup": int,
         "timeout": int, "loss_tol": float, "reward_drop": float, "kl_tol": float, "token_drift": float}
 _RUN = {"goal": str, "agent": str, "model": str, "rounds": int, "adaptive": bool,
         "fixed_workflow": bool, "probe_steps": int, "probe_min_speedup": float, "pause_after": int}
 
 
-def init_recipe(path):
+def init_recipe(path, npus=None):
+    content = TEMPLATE.read_text(encoding="utf-8")
+    if npus is not None:
+        validate_npus(npus)
+        content = content.replace('gpus: "0,1"', f'npus: "{npus}"')
     with path.open("x", encoding="utf-8") as f:
-        f.write(TEMPLATE.read_text(encoding="utf-8"))
+        f.write(content)
     return dict(recipe=str(path.resolve()))
 
 
 def arguments(path: Path, baseline_only=False):
     """Use the same validation and execution path as direct CLI jobs."""
     raw = load_yaml_file(path)
-    if not isinstance(raw, dict) or not {"verl", "gpus"} <= raw.keys():
-        raise ValueError("the recipe must be a mapping containing verl and gpus")
+    if not isinstance(raw, dict) or "verl" not in raw or len({"npus", "gpus"} & raw.keys()) != 1:
+        raise ValueError("the recipe must define verl and exactly one of npus or gpus")
     args = ["baseline" if baseline_only else "run"]
     for key, value in raw.items():
         kind = (_JOB | _RUN).get(key)

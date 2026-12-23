@@ -68,6 +68,10 @@ class VeRLIntegrationTest(unittest.TestCase):
                 cases.extend([(SCRIPT, choice, backend, defaults),
                               (SCRIPT, choice | {"CUDA_VISIBLE_DEVICES": "0", "GPUS_PER_NODE": "1"}, backend, defaults),
                               (SCRIPT, choice | overrides, backend, tuned)])
+                for mask in ("0", "0,1"):
+                    npu = dict(VRSI_DEVICE="npu", ASCEND_RT_VISIBLE_DEVICES=mask,
+                               GPUS_PER_NODE=str(len(mask.split(","))))
+                    cases.append((SCRIPT, choice | npu, backend, defaults))
             for script, knobs, backend, expected in cases:
                 with self.subTest(script=script.name, knobs=knobs), patch.dict(os.environ, env | knobs, clear=True):
                     raw = subprocess.check_output(["bash", str(script)], cwd=self.repo, timeout=10)
@@ -84,7 +88,20 @@ class VeRLIntegrationTest(unittest.TestCase):
                     self.assertEqual((actor.megatron.tensor_model_parallel_size, rollout.tensor_model_parallel_size),
                                      (1, 1))
                     self.assertTrue(actor.use_kl_loss)
-                    self.assertEqual(actor.optim.lr, 1e-6)
+                    if knobs.get("VRSI_DEVICE") == "npu":
+                        self.assertEqual(cfg.trainer.device, "npu")
+                        self.assertFalse(actor.use_torch_compile or ref.use_torch_compile)
+                        self.assertFalse(cfg.actor_rollout_ref.model.use_fused_kernels)
+                        self.assertTrue(rollout.enforce_eager)
+                        self.assertEqual(actor.optim.lr, 5e-7)
+                        if backend == "sglang":
+                            self.assertEqual(rollout.engine_kwargs.sglang.attention_backend, "ascend")
+                            self.assertEqual(rollout.engine_kwargs.sglang.device, "npu")
+                        if (self.repo / "verl/version/version").read_text().strip() == "0.9.1":
+                            self.assertEqual(actor.megatron.vanilla_mbridge, backend == "sglang")
+                            self.assertEqual(ref.megatron.vanilla_mbridge, backend == "sglang")
+                    else:
+                        self.assertEqual(actor.optim.lr, 1e-6)
                     self.assertFalse(cfg.data.apply_chat_template_kwargs.enable_thinking)
                     self.assertEqual(rollout.max_model_len, 2048)
                     devices = int(os.environ["GPUS_PER_NODE"])

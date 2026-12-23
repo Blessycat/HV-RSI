@@ -76,11 +76,8 @@ if (x @ x)[0, 0].item() != 64:
 print("CUDA BF16 OK:", torch.cuda.get_device_name(0), torch.__version__, torch.version.cuda)
 import transfer_queue, flash_attn, transformer_engine.pytorch, megatron.core, sglang
 from verl.models.mcore.bridge import AutoBridge
-from huggingface_hub import snapshot_download
-snapshot_download("Qwen/Qwen3-0.6B", revision="c1899de289a04d12100db370d81485cdf75e47ca",
-                  local_dir=os.environ["MODEL_PATH"],
-                  allow_patterns=["*.json", "*.safetensors", "*.txt", "*.jinja", "*.model", "LICENSE"])
 PY
+    "$py" examples/cloud_inputs.py --download
     "$py" "$VERL_SRC/examples/data_preprocess/gsm8k.py" --local_save_dir "$work/gsm8k"
     "$py" examples/cloud_inputs.py
     (cd "$VERL_SRC" && VERL_RSI_OUTPUT_DIR="$work" GPUS_PER_NODE=1 TOTAL_STEPS=3 VRSI_PYTHON="$py" \

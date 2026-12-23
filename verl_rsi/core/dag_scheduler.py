@@ -36,21 +36,15 @@ class ExecutionNamespace:
     triton_cache_dir: str
     worktree_path: str
 
-    def to_env_overrides(self) -> dict[str, str]:
+    def to_env_overrides(self, device="cuda") -> dict[str, str]:
+        from ..devices import visibility
+
         overrides = {
-            "CUDA_VISIBLE_DEVICES": self.cuda_visible_devices,
+            visibility(device): self.cuda_visible_devices,
             "MASTER_PORT": str(self.master_port),
             "SGLANG_PORT_RANGE": f"{self.sglang_port_min}-{self.sglang_port_max}",
             "TRITON_CACHE_DIR": self.triton_cache_dir,
         }
-        # Reserve distinct HCCL port ranges for small slices.
-        if 0 < len(self.gpu_ids) < 8:
-            hccl_host_base = 60000 + (self.slot_id % 20) * 150
-            hccl_npu_base = 63000 + (self.slot_id % 16) * 150
-            overrides["HCCL_HOST_SOCKET_PORT_RANGE"] = f"{hccl_host_base}-{hccl_host_base + 140}"
-            overrides["HCCL_NPU_SOCKET_PORT_RANGE"] = f"{hccl_npu_base}-{hccl_npu_base + 140}"
-        if self.cuda_visible_devices:
-            overrides["ASCEND_RT_VISIBLE_DEVICES"] = self.cuda_visible_devices
         return overrides
 
     def to_dict(self) -> dict[str, Any]:

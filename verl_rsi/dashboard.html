@@ -344,7 +344,7 @@
           </div>
           <div class="scroll" id="dag"></div>
           <div class="legend">
-            <span><i style="background: #2581bc"></i>CPU</span><span><i style="background: #008e83"></i>GPU</span
+            <span><i style="background: #2581bc"></i>CPU</span><span><i style="background: #008e83"></i>加速卡</span
             ><span>条形对齐任务的起止时间</span>
           </div>
         </article>
@@ -570,6 +570,7 @@
       $("demo").hidden = !s.simulation;
       $("demo").textContent = s.simulation_notice || "";
       $("engine").textContent =
+        (s.device === "npu" ? "昇腾 NPU / " : "") +
         (s.rollout_backend === "sglang" ? "SGLang" : s.rollout_backend === "vllm" ? "vLLM" : "—") +
         " / " +
         (s.training_backend ? "Megatron" : "—");

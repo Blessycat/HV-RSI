@@ -117,6 +117,7 @@ def _overview(run):
         **{k: v for k, v in revisions.items() if isinstance(v, str) and re.fullmatch("[a-f0-9]{40,64}", v)},
         "rollout_backend": _known(cfg.get("rollout_backend", summary.get("rollout_backend")), ("sglang", "vllm")),
         "training_backend": _known(cfg.get("training_backend", summary.get("training_backend")), ("megatron",)),
+        "device": _known(cfg.get("device", "cuda"), ("cuda", "npu")),
         "baseline_tps": initial_tps,
         "best_tps": _number(summary.get("best_tps", best.get("tokens_per_s"))),
         "speedup": _number(summary.get("speedup", best.get("speedup"))),

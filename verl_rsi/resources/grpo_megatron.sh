@@ -28,15 +28,47 @@ esac
 [[ $TRAIN_FILE == /* && -f $TRAIN_FILE && $VAL_FILE == /* && -f $VAL_FILE ]] || die "check local parquet paths"
 [[ $VERL_RSI_OUTPUT_DIR == /* ]] || die "use an absolute trial output directory"
 
-: "${CUDA_VISIBLE_DEVICES:?set the allocated CUDA IDs, for example 0,1}"
-[[ $CUDA_VISIBLE_DEVICES =~ ^[0-9]+(,[0-9]+)*$ ]] || die "expected comma-separated GPU IDs"
-IFS=, read -ra devices <<< "$CUDA_VISIBLE_DEVICES"
+device=${VRSI_DEVICE:-cuda}
+device_args=()
+case "$device" in
+    cuda)
+        ids=${CUDA_VISIBLE_DEVICES:?set CUDA_VISIBLE_DEVICES}
+        export CUDA_DEVICE_MAX_CONNECTIONS=1
+        actor_lr=1e-6
+        ;;
+    npu)
+        ids=${ASCEND_RT_VISIBLE_DEVICES:?set ASCEND_RT_VISIBLE_DEVICES}
+        HV_VERL_VERSION=$(cat verl/version/version)
+        if [[ $HV_VERL_VERSION == 0.10.0.dev ]]; then HV_VERL_VERSION=0.10.0; fi
+        export HV_VERL_VERSION
+        [[ $HV_VERL_VERSION == 0.10.0 || $HV_VERL_VERSION == 0.9.1 ]] || die "unsupported Ascend veRL version"
+        export VRSI_ROLLOUT_BACKEND="$rollout_backend"
+        source "$(dirname "${BASH_SOURCE[0]}")/ascend_env.sh"
+        export MEGATRON_CONFIG_LOCK_DIR="$VERL_RSI_OUTPUT_DIR/megatron_locks"
+        mkdir -p "$MEGATRON_CONFIG_LOCK_DIR"
+        actor_lr=5e-7
+        device_args=(trainer.device=npu actor_rollout_ref.actor.use_torch_compile=false
+                     actor_rollout_ref.ref.use_torch_compile=false actor_rollout_ref.model.use_fused_kernels=false
+                     actor_rollout_ref.rollout.enforce_eager=true)
+        if [[ $rollout_backend == sglang ]]; then
+            device_args+=(+actor_rollout_ref.rollout.engine_kwargs.sglang.attention_backend=ascend
+                          +actor_rollout_ref.rollout.engine_kwargs.sglang.device=npu)
+            if [[ $HV_VERL_VERSION == 0.9.1 ]]; then
+                device_args+=(actor_rollout_ref.actor.megatron.vanilla_mbridge=true
+                              actor_rollout_ref.ref.megatron.vanilla_mbridge=true)
+            fi
+        fi
+        ;;
+    *) die "unknown VRSI_DEVICE" ;;
+esac
+[[ $ids =~ ^[0-9]+(,[0-9]+)*$ ]] || die "expected comma-separated device IDs"
+IFS=, read -ra devices <<< "$ids"
 seen=,
 for id in "${devices[@]}"; do
-    [[ $id =~ ^(0|[1-9][0-9]*)$ && $seen != *",$id,"* ]] || die "invalid or duplicate CUDA ID $id"
+    [[ $id =~ ^(0|[1-9][0-9]*)$ && $seen != *",$id,"* ]] || die "invalid or duplicate device ID $id"
     seen+="$id,"
 done
-: "${GPUS_PER_NODE:?set the expected single-node GPU count}"
+: "${GPUS_PER_NODE:?set the expected logical device count}"
 : "${TOTAL_STEPS:?set the number of measured and warmup steps combined}"
 : "${TRAIN_BATCH_SIZE:=8}" "${ROLLOUT_N:=4}"
 : "${VRSI_MEMORY:=0.5}" "${VRSI_MAX_SEQS:=256}"
@@ -47,21 +79,20 @@ for value in "$GPUS_PER_NODE" "$TOTAL_STEPS" "$TRAIN_BATCH_SIZE" "$ROLLOUT_N" \
     [[ $value =~ ^[1-9][0-9]*$ ]] || die "positive integer required, got $value"
 done
 (( VRSI_ACTOR_TOKENS >= 1024 && VRSI_LOGPROB_TOKENS >= 1024 )) || die "token budgets must fit a prompt plus response"
-(( GPUS_PER_NODE == ${#devices[@]} )) || die "GPUS_PER_NODE must match CUDA_VISIBLE_DEVICES"
+(( GPUS_PER_NODE == ${#devices[@]} )) || die "device count does not match visibility"
 (( ROLLOUT_N >= 2 )) || die "GRPO requires at least two responses per prompt"
 (( TRAIN_BATCH_SIZE * ROLLOUT_N % GPUS_PER_NODE == 0 )) || die "responses must divide evenly across workers"
 
 # Start local Ray so workers inherit this candidate's imports and device mask.
 export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
 export RAY_ADDRESS=local RAY_DEDUP_LOGS=0 PYTHONUNBUFFERED=1
-export CUDA_DEVICE_MAX_CONNECTIONS=1
 export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1
 # Keep CPU worker counts small on a single rented GPU. The prompt + response
 # window is 1024; the rollout server needn't allocate for the full HF context.
 workers=8
 if (( GPUS_PER_NODE == 1 )); then workers=1; fi
 exec "${VRSI_PYTHON:-python3}" -m verl.trainer.main_ppo "${config_args[@]}" \
-    model_engine=megatron \
+    model_engine=megatron "${device_args[@]}" \
     ray_kwargs.ray_init.runtime_env.py_executable=null \
     algorithm.adv_estimator=grpo \
     'data.train_files=${oc.env:TRAIN_FILE}' \
@@ -71,7 +102,7 @@ exec "${VRSI_PYTHON:-python3}" -m verl.trainer.main_ppo "${config_args[@]}" \
     data.dataloader_num_workers="$workers" reward.num_workers="$workers" \
     +data.apply_chat_template_kwargs.enable_thinking=false \
     'actor_rollout_ref.model.path=${oc.env:MODEL_PATH}' \
-    actor_rollout_ref.actor.optim.lr=1e-6 \
+    actor_rollout_ref.actor.optim.lr="$actor_lr" \
     actor_rollout_ref.actor.ppo_mini_batch_size="$TRAIN_BATCH_SIZE" \
     actor_rollout_ref.actor.use_dynamic_bsz=true \
     actor_rollout_ref.actor.ppo_max_token_len_per_gpu="$VRSI_ACTOR_TOKENS" \

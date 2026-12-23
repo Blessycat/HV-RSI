@@ -23,6 +23,7 @@ def parser():
     demo.add_argument("--json", action="store_true", help="print machine-readable results")
     init = commands.add_parser("init", help="write a veRL job recipe without replacing an existing file")
     init.add_argument("path", type=Path, nargs="?", default=Path("hv-rsi.yaml"))
+    init.add_argument("--npus", help="write an Ascend recipe for these logical device IDs")
     up = commands.add_parser("up", help="launch a veRL job from a YAML recipe")
     up.add_argument("path", type=Path)
     up.add_argument("--baseline-only", action="store_true")
@@ -42,7 +43,9 @@ def parser():
         job.add_argument("--rollout-backend", choices=tuple(ROLLOUTS), default=DEFAULT_ROLLOUT,
                          help="default sglang, training always uses Megatron")
         job.add_argument("--verl", type=Path, required=True)
-        job.add_argument("--gpus", required=True, help="ordered CUDA IDs, e.g. 0,1")
+        cards = job.add_mutually_exclusive_group(required=True)
+        cards.add_argument("--npus", help="Ascend logical IDs starting at 0, e.g. 0,1")
+        cards.add_argument("--gpus", help="ordered CUDA IDs, e.g. 0,1")
         job.add_argument("--check-only", action="store_true", help="check local prerequisites without launching training")
         job.add_argument("--out", type=Path, default=Path("runs"))
         job.add_argument("--timeout", type=int, default=3600, help="seconds per training or check process")
@@ -86,7 +89,7 @@ def dispatch(a):
         from .quickstart import start
         return start(a.out.resolve(), a.rollout_backend, a.json)
     if a.command == "init":
-        return recipe.init_recipe(a.path)
+        return recipe.init_recipe(a.path, a.npus)
     if a.command == "up":
         job = parser().parse_args(recipe.arguments(a.path, a.baseline_only))
         job.check_only = a.check_only
@@ -105,9 +108,9 @@ def dispatch(a):
             return {"archive": str(export_run(run, a.out.resolve()))}
         return send_control_command(run, a.command, getattr(a, "text", ""))
     if a.command != "compare":
-        ids = a.gpus.split(",")
+        ids = (a.npus if a.npus is not None else a.gpus).split(",")
         if len(set(ids)) != len(ids) or not all(re.fullmatch("0|[1-9][0-9]*", s) for s in ids):
-            raise ValueError("provide distinct comma-separated numeric GPU IDs")
+            raise ValueError("provide distinct comma-separated numeric device IDs")
         if a.command == "run" and a.pause_after is not None and not 1 <= a.pause_after <= a.rounds:
             raise ValueError("pause-after must be within the requested round budget")
         a.devices = len(ids)

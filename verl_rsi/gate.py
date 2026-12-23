@@ -12,6 +12,7 @@ from dataclasses import replace
 
 from .backends import ROLLOUTS
 from .core.storage import dump
+from .devices import npu_version, selection, visibility
 from .score import Policy, compare, measure, summarize
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,7 +54,8 @@ def validate_tree(repo: Path, cfg: dict, baseline: bool):
     if not (repo / ".git").exists() or not (repo / "verl/__init__.py").is_file():
         raise ValueError("not a veRL worktree")
     base = cfg["base"]
-    source_dirs = ROLLOUTS[cfg["rollout_backend"]].source_dirs
+    rollout_dirs, training_dirs = ROLLOUTS[cfg["rollout_backend"]].branch_dirs(cfg.get("device", "cuda"))
+    source_dirs = rollout_dirs + training_dirs
     # Include ignored files so a shadow module cannot slip past the change check.
     extras = git(repo, "ls-files", "--others", "-z")
     diff = git(repo, "diff", "--no-renames", "--name-only", "-z", base, "--")
@@ -90,8 +92,12 @@ def evaluate(repo, rung, phase):
     if any(cfg.get(k) != v for k, v in backend.metadata.items()):
         raise ValueError("backend differs from campaign configuration")
     policy = Policy(**cfg["policy"])
-    if os.environ.get("CUDA_VISIBLE_DEVICES") != cfg["gpus"]:
+    device, ids = selection(cfg)
+    if os.getenv("VRSI_DEVICE", "cuda") != device or os.getenv(visibility(device)) != ids:
         raise ValueError("candidate device set differs from baseline")
+    if device == "npu" and npu_version(repo) != cfg["verl_version"]:
+        raise ValueError("Ascend veRL version changed during training")
+    metadata = dict(**backend.metadata, device=device, device_ids=ids)
     ref = run / "baseline.json"
     initial = repo == target and rung == "full" and phase == "auto" and not ref.exists()
     if not initial and (not ref.is_file() or not repo.is_relative_to(run / "worktrees")):
@@ -99,6 +105,8 @@ def evaluate(repo, rung, phase):
     reference = None if initial else json.loads(ref.read_text())
     if reference is not None and any(reference.get(k) != v for k, v in backend.metadata.items()):
         raise ValueError("candidate and baseline must use the same rollout and training engines")
+    if reference is not None and (reference.get("device", "cuda") != device or reference.get("device_ids", ids) != ids):
+        raise ValueError("baseline belongs to a different device selection")
     if rung == "probe":
         policy = replace(policy, steps=cfg["probe_steps"])
         reference = summarize(reference["rows"][:policy.steps], policy)
@@ -110,7 +118,7 @@ def evaluate(repo, rung, phase):
         if not cfg["allow_source_edits"] and knobs == read_knobs(target):
             raise ValueError("no change to effective settings")
     trial = Path(tempfile.mkdtemp(dir=run / "trials", prefix=prefix + "-"))
-    dump(trial / "settings.json", dict(**backend.metadata, worktree=str(repo), rung=rung, knobs=knobs, files=files))
+    dump(trial / "settings.json", dict(**metadata, worktree=str(repo), rung=rung, knobs=knobs, files=files))
     env = dict(os.environ)
     for key in ("OPENAI_API_KEY", "CODEX_API_KEY", "ANTHROPIC_API_KEY",
                 "GITHUB_TOKEN", "GH_TOKEN", "HV_RSI_MEMORY_SKILL_TOKEN"):
@@ -133,7 +141,7 @@ def evaluate(repo, rung, phase):
     if validate_tree(repo, cfg, initial) != (knobs, files):
         raise ValueError("candidate changed during training")
     stats = measure(log, policy)
-    stats.update(backend.metadata)
+    stats.update(metadata)
     if cfg.get("simulation"):
         stats["simulation"] = True
     if initial:
@@ -145,7 +153,7 @@ def evaluate(repo, rung, phase):
     if rung == "probe" and result["accepted"] and result["speedup"] < cfg["probe_min_speedup"]:
         result.update(accepted=False, primary_score=0.0)
         result["details"]["failed"].append("probe_min_speedup")
-    result["details"].update(backend.metadata)
+    result["details"].update(metadata)
     result["details"]["log"] = str(log)
     result["details"]["files"] = files
     result["details"]["strategies"] = [k.removeprefix("VRSI_") + "=" + v for k, v in knobs.items()]

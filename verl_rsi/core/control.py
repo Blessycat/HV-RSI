@@ -11,6 +11,8 @@ def send_control_command(run: Path, action, text=""):
         raise ValueError("expected pause, stop or direct with a nonempty message")
     with locked(run / ".control.lock", wait=True):
         state = json.loads((run / "state.json").read_text())
+        if state.get("simulation"):
+            raise ValueError("the offline demonstration does not accept control commands")
         if state["status"] not in ("running", "paused"):
             raise ValueError("this run is not active")
         append(run / "inbox.jsonl", {"action": action, "text": text, "timestamp": time.time()})

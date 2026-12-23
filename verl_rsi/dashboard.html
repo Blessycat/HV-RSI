@@ -73,6 +73,13 @@
     .tools {
       margin: 25px 0 18px;
     }
+    #demo {
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      border-left: 4px solid #cc8419;
+      background: #fff5db;
+      color: #744403;
+    }
     .tools select,
     .line .pickers,
     .line > small:last-child {
@@ -128,6 +135,19 @@
       overflow: auto;
       max-height: 325px;
       margin-top: 12px;
+    }
+    #trials {
+      max-height: 430px;
+    }
+    #trials tbody tr {
+      cursor: pointer;
+    }
+    #trials tbody tr:hover {
+      background: #f1f6fa;
+    }
+    #trials tbody tr.active {
+      background: #eaf8f5;
+      box-shadow: inset 3px 0 #008e83;
     }
     table {
       border-collapse: collapse;
@@ -288,6 +308,7 @@
     </div>
     <p id="message">正在读取本地记录…</p>
     <div id="data" hidden>
+      <p id="demo" role="note" hidden></p>
       <div class="kpis">
         <article><small>基线吞吐 · token/s</small><strong id="base"></strong></article>
         <article><small>最佳吞吐 · token/s</small><strong id="best"></strong></article>
@@ -332,7 +353,7 @@
         <article>
           <div class="line">
             <h2>试验明细</h2>
-            <small>通过数值检查的候选仍需合并复验</small>
+            <small>点击一行查看对应曲线和调度记录</small>
           </div>
           <div class="scroll" id="trials"></div>
           <div id="budget" class="muted"></div>
@@ -502,10 +523,13 @@
     function trialInfo() {
       if (!current) return;
       const trial = current.trials.find((t) => t.id === $("trial").value);
+      $("trials").querySelectorAll("tbody tr").forEach((row, i) => {
+        row.classList.toggle("active", current.trials[i]?.id === trial?.id);
+      });
       const names = {
         gen: "生成",
         ref: "参考策略",
-        reward: "奖励",
+        reward: "奖励计算",
         adv: "优势估计",
         old_log_prob: "旧策略概率",
         update_actor: "策略更新",
@@ -543,6 +567,8 @@
       $("message").hidden = true;
       $("data").hidden = false;
       const s = data.summary;
+      $("demo").hidden = !s.simulation;
+      $("demo").textContent = s.simulation_notice || "";
       $("engine").textContent =
         (s.rollout_backend === "sglang" ? "SGLang" : s.rollout_backend === "vllm" ? "vLLM" : "—") +
         " / " +
@@ -557,6 +583,10 @@
         $("trial").replaceChildren();
       }
       const trials = data.trials;
+      const reasons = {
+        reward_drop: "奖励下降", probe_min_speedup: "吞吐低于门槛", loss_tol: "PG Loss 偏差",
+        kl_tol: "KL 偏差", token_drift: "Token 数偏差",
+      };
       select(
         "trial",
         trials.map((t) => [t.id, kind(t)]),
@@ -567,7 +597,6 @@
         data.workflow.map((r) => [String(r.step), "第 " + r.step + " 轮"]),
         String(data.workflow.at(-1)?.step),
       );
-      trialInfo();
       dag();
       table(
         "trials",
@@ -579,9 +608,10 @@
           fmt(t.tokens_per_s, 1),
           fmt(t.per_device_tps, 1),
           fmt(t.step_time_s, 3),
-          t.failed.join(" · ") || "—",
+          t.failed.map((k) => reasons[k] || k).join(" · ") || "—",
         ]),
       );
+      trialInfo();
       $("version").textContent = "当前版本 " + fmt(s.workflow_version);
       table(
         "steps",
@@ -591,7 +621,7 @@
           .reverse()
           .map((r) => [
             fmt(r.step),
-            r.improved ? elem("span", "刷新最佳", "chip ok") : r.accepted ? "未提速" : badge("rejected"),
+            r.skipped ? badge("skipped") : r.improved ? elem("span", "刷新最佳", "chip ok") : r.accepted ? "未提速" : badge("rejected"),
             fmt(r.speedup, 3, "×"),
             fmt(r.best_speedup, 3, "×"),
             fmt(r.workflow_version),
@@ -622,10 +652,11 @@
         if (id !== request) return;
         select(
           "run",
-          runs.map((s) => [s.run_id, s.run_id]),
+          runs.map((s) => [s.run_id, (s.simulation ? "模拟演示 · " : "") + s.run_id]),
           runs[0]?.run_id,
         );
         if (runs.length) {
+          if (current && current.summary.run_id !== $("run").value) $("data").hidden = true;
           const data = await read("/api/runs/" + encodeURIComponent($("run").value));
           if (id === request) render(data);
         } else {
@@ -644,7 +675,22 @@
       }
     }
     $("run").onchange = refresh;
-    $("trial").onchange = trialInfo;
+    $("trial").onchange = () => {
+      const trial = current?.trials.find((t) => t.id === $("trial").value);
+      if (trial?.step && current.workflow.some((w) => w.step === trial.step)) {
+        $("round").value = String(trial.step);
+        dag();
+      }
+      trialInfo();
+    };
+    $("trials").onclick = (event) => {
+      const row = event.target.closest("tbody tr");
+      const trial = row && current?.trials[row.sectionRowIndex];
+      if (trial) {
+        $("trial").value = trial.id;
+        $("trial").onchange();
+      }
+    };
     $("round").onchange = dag;
     $("metric").onchange = plot;
     window.addEventListener("resize", plot);

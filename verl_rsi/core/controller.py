@@ -28,14 +28,15 @@ def agent_config(cfg, run=None):
 
 
 class RSIController:
-    def __init__(self, run: Path, cfg: dict, checkpoint=None):
+    def __init__(self, run: Path, cfg: dict, checkpoint=None, *, client=None):
         self.root = run
         self.cfg = cfg
         self.max_steps = cfg["rounds"]
         self.target = run / "target"
         self.backend = ROLLOUTS[cfg["rollout_backend"]]
-        self.memory = MemoryBank(self.backend.bank_path(run.parent), run)
-        self.client = CodexClient(agent_config(cfg, run))
+        bank = run / "demo_memory.json" if cfg.get("simulation") else self.backend.bank_path(run.parent)
+        self.memory = MemoryBank(bank, run)
+        self.client = client if client is not None else CodexClient(agent_config(cfg, run))
         self.scheduler = DAGResourceScheduler(target_repo=self.target, run_dir=run,
                                               gpu_pool=list(map(int, cfg["gpus"].split(","))))
         self.mvcc = self.scheduler.mvcc
@@ -44,6 +45,8 @@ class RSIController:
         self.workflow = load_yaml_file(run / "profile.yaml")
         self.state = dict(current_step=0, best_metrics={}, baseline_metrics={}, measured_candidates=0,
                           verified_best_commit=cfg["base"], cursor=0, directives=[], recent=[])
+        if cfg.get("simulation"):
+            self.state["simulation"] = True
         self.gantt = []
         if checkpoint is not None:
             self.state.update(checkpoint["state"])
@@ -123,6 +126,8 @@ class RSIController:
             out.update(eval=result, speedup=result.get("speedup", 0), branch_id=node.branch_id or node.id,
                        modified_files=changed, rung_aborted=not result["accepted"] and probe,
                        status="ok" if result["accepted"] else ("preempted" if probe else "rejected"))
+            if result.get("short_circuited"):
+                out["status"] = "skipped"
         elif node.type == "merge":
             candidates = []
             for proposal in upstream.values():
@@ -212,6 +217,8 @@ class RSIController:
                        speedup=self.state["best_metrics"]["speedup"], patch=str(patch) if patch else None,
                        baseline_tps=self.state["baseline_metrics"]["tokens_per_s"],
                        best_tps=self.state["best_metrics"]["tokens_per_s"], best_settings=read_knobs(self.target))
+        if self.cfg.get("simulation"):
+            summary["simulation"] = True
         dump(self.root / "summary.json", summary)
         return summary
 

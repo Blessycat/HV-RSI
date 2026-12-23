@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
-from .metrics import PHASES, parse_lines
+from .metrics import PHASE_FIELDS, parse_lines
 
 
 @dataclass(frozen=True)
@@ -50,13 +50,13 @@ def summarize(ordered: list[dict], policy: Policy) -> dict:
     if len(ordered) != policy.steps:
         raise ValueError("incomplete measurement window")
     for row in ordered:
-        if any(name in row and (not math.isfinite(row[name]) or row[name] < 0) for name in PHASES):
+        if any(key in row and (not math.isfinite(row[key]) or row[key] < 0) for key in PHASE_FIELDS.values()):
             raise ValueError("invalid stage timing")
     measured = ordered[policy.warmup:]
     seconds = sum(r["step_time_s"] for r in measured)
     tokens = sum(r["tokens"] for r in measured)
-    stages = {name: sum(r[name] for r in measured) / len(measured)
-              for name in PHASES if all(name in r for r in measured)}
+    stages = {name: sum(r[key] for r in measured) / len(measured)
+              for name, key in PHASE_FIELDS.items() if all(key in r for r in measured)}
     return {"rows": ordered, "step_time_s": seconds / len(measured), "tokens": tokens,
             "phase_seconds": stages,
             "tokens_per_s": tokens / seconds, "per_device_tps": tokens / seconds / policy.devices}

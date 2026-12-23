@@ -80,6 +80,28 @@ class Reports(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             export_run(self.run, out)
 
+    def test_simulation_label_in_status_and_export(self):
+        write(self.run / "adapter.json", simulation=True, simulation_notice="secret")
+        live = status(self.run)
+        self.assertTrue(live["simulation"])
+        self.assertIn("未启动 GPU 训练", live["simulation_notice"])
+        write(self.run / "state.json", status="completed")
+        with ZipFile(export_run(self.run, self.root)) as archive:
+            summary = json.loads(archive.read("summary.json"))
+            self.assertTrue(summary["simulation"])
+            self.assertEqual(summary["simulation_notice"], live["simulation_notice"])
+            self.assertNotIn("secret", json.dumps(summary))
+
+    def test_simulation_label_survives_partial_snapshots(self):
+        for filename in ("adapter.json", "state.json", "summary.json"):
+            with self.subTest(filename=filename):
+                path = self.run / filename
+                write(path, simulation=True)
+                self.assertTrue(_snapshot(self.run)["summary"]["simulation"])
+                write(path, simulation="false")
+                self.assertNotIn("simulation", status(self.run))
+                self.assertNotIn("simulation_notice", status(self.run))
+
     def test_omit_entire_patch_if_source_or_unrecognized_config(self):
         write(self.run / "state.json", status="completed")
         for index, raw in enumerate((PATCH + "diff --git a/secret b/secret\n", PATCH.replace("8192", '"secret"'))):

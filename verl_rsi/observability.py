@@ -22,6 +22,7 @@ _RULES = ("revert_to_best_topology", "partition_mvcc_scopes", "contract_fork_wid
           "reject_invalid_mutation", "insert_prefilter_probes", "downsize_probe_gpus_on_gang_wait",
           "remerge_coupled_scopes_on_saturation", "specialize_parallel_subsystems")
 _STATES = ("running", "paused", "completed", "failed", "stopped", "pending", "initializing")
+_DEMO_NOTICE = "本次演示使用模拟 Agent 和训练数据，未启动 GPU 训练。吞吐和加速比仅供流程演示。"
 
 
 def _read(path):
@@ -97,6 +98,7 @@ def _overview(run):
     cfg = _json(run / "adapter.json")
     state = _json(run / "state.json")
     summary = _json(run / "summary.json")
+    simulation = any(record.get("simulation") is True for record in (cfg, state, summary))
     # A resumed campaign still has the prior pause summary until it finishes.
     if state.get("status") in ("running", "failed"):
         summary = {}
@@ -108,6 +110,7 @@ def _overview(run):
     revisions = {"base": cfg.get("base"), "verified_best": state.get("verified_best_commit")}
     return {
         "run_id": run.name,
+        **({"simulation": True, "simulation_notice": _DEMO_NOTICE} if simulation else {}),
         "status": _known(state.get("status"), _STATES, fallback),
         "current_phase": _known(state.get("current_phase"),
                                 (*_STATES, "baseline", "baseline_complete", "search", "round_complete")),
@@ -130,9 +133,11 @@ def _rounds(run):
     rounds = []
     for row in _records(run / "steps.jsonl"):
         rules = [_obj(m).get("rule") for m in _items(row.get("workflow_mutations"))]
+        skipped = _obj(row.get("eval_metrics")).get("short_circuited") is True
         rounds.append({
             **_numbers(row, ("step", "best_speedup", "workflow_version")),
-            **_numbers(row.get("eval_metrics"), ("tokens_per_s", "speedup", "step_time_s")),
+            **({"skipped": True} if skipped else
+               _numbers(row.get("eval_metrics"), ("tokens_per_s", "speedup", "step_time_s"))),
             "accepted": row.get("accepted") is True,
             "improved": row.get("improved") is True,
             "changes": [r for r in rules if r in _RULES],

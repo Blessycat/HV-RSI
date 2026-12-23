@@ -17,11 +17,16 @@ from .score import Policy, compare, measure
 def parser():
     cli = argparse.ArgumentParser(prog="hv-rsi", description="veRL GRPO optimization with SGLang or vLLM + Megatron")
     commands = cli.add_subparsers(dest="command", required=True)
+    demo = commands.add_parser("quickstart", help="run a three-round offline simulation without GPUs or API keys")
+    demo.add_argument("--out", type=Path, default=Path("runs/quickstart"))
+    demo.add_argument("--rollout-backend", choices=tuple(ROLLOUTS), default=DEFAULT_ROLLOUT)
+    demo.add_argument("--json", action="store_true", help="print machine-readable results")
     init = commands.add_parser("init", help="write a veRL job recipe without replacing an existing file")
     init.add_argument("path", type=Path, nargs="?", default=Path("hv-rsi.yaml"))
     up = commands.add_parser("up", help="launch a veRL job from a YAML recipe")
     up.add_argument("path", type=Path)
     up.add_argument("--baseline-only", action="store_true")
+    up.add_argument("--check-only", action="store_true", help="check prerequisites locally without starting training")
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--steps", type=int, default=5, help="training steps including warmup")
     common.add_argument("--warmup", type=int, default=1)
@@ -75,10 +80,15 @@ def parser():
 
 
 def dispatch(a):
+    if a.command == "quickstart":
+        from .quickstart import start
+        return start(a.out.resolve(), a.rollout_backend, a.json)
     if a.command == "init":
         return recipe.init_recipe(a.path)
     if a.command == "up":
-        return dispatch(parser().parse_args(recipe.arguments(a.path, a.baseline_only)))
+        job = parser().parse_args(recipe.arguments(a.path, a.baseline_only))
+        job.check_only = a.check_only
+        return dispatch(job)
     if a.command == "ui":
         if not 1 <= a.port <= 65535:
             raise ValueError("port must be in 1..65535")
@@ -103,6 +113,9 @@ def dispatch(a):
     policy = Policy(a.devices, a.steps, a.warmup, a.loss_tol, a.reward_drop, a.kl_tol, a.token_drift)
     if a.command == "compare":
         return compare(measure(a.reference, policy), measure(a.candidate, policy), policy)
+    if getattr(a, "check_only", False):
+        from .preflight import check
+        return check(a, policy, baseline_only=a.command == "baseline")
     return launch(a, policy)
 
 

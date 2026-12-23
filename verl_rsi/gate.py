@@ -84,6 +84,8 @@ def evaluate(repo, rung, phase):
             rung not in ("full", "probe")):
         raise ValueError("wrong gate invocation")
     cfg = json.loads((run / "adapter.json").read_text())
+    if (repo / ".hv-rsi-simulation").exists() != cfg.get("simulation", False):
+        raise ValueError("Quick Start fixtures cannot be used for real experiments")
     backend = ROLLOUTS[os.environ["VRSI_ROLLOUT_BACKEND"]]
     if any(cfg.get(k) != v for k, v in backend.metadata.items()):
         raise ValueError("backend differs from campaign configuration")
@@ -132,10 +134,14 @@ def evaluate(repo, rung, phase):
         raise ValueError("candidate changed during training")
     stats = measure(log, policy)
     stats.update(backend.metadata)
+    if cfg.get("simulation"):
+        stats["simulation"] = True
     if initial:
         dump(ref, stats, "x")
         reference = stats
     result = compare(reference, stats, policy)
+    if cfg.get("simulation"):
+        result["simulation"] = True
     if rung == "probe" and result["accepted"] and result["speedup"] < cfg["probe_min_speedup"]:
         result.update(accepted=False, primary_score=0.0)
         result["details"]["failed"].append("probe_min_speedup")

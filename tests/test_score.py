@@ -40,6 +40,17 @@ class ScoreTest(unittest.TestCase):
             with self.subTest(steps=steps), self.assertRaises(ValueError):
                 self.read(*(line(i) for i in steps))
 
+    def test_reward_and_reward_timer_are_independent(self):
+        rows = [line(i, reward=-0.25) for i in (1, 2, 3)]
+        self.assertNotIn("reward", self.read(*rows)["phase_seconds"])
+        timed = self.read(*(r + f" - timing_s/reward:{t}" for r, t in zip(rows, [5, 0.1, 0.3])))
+        self.assertEqual(timed["phase_seconds"]["reward"], 0.2)
+        self.assertEqual(timed["rows"][1]["reward"], -0.25)
+        with self.assertRaisesRegex(ValueError, "timing"):
+            self.read(*(r + " - timing_s/reward:-0.1" for r in rows))
+        with self.assertRaisesRegex(ValueError, "reward"):
+            self.read(*(r.replace("critic/rewards/mean", "timing_s/reward") for r in rows))
+
     def test_missing_nonfinite_and_invalid_metrics(self):
         for bad in [
             line(1).replace("actor/kl_loss", "actor/ppo_kl"),

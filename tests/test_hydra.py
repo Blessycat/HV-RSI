@@ -106,12 +106,13 @@ class VeRLIntegrationTest(unittest.TestCase):
             logger = runpy.run_path(str(logger_file))["LocalLogger"]()
         sample = {
             "training/global_step": 1, "actor/pg_loss": -0.012, "actor/kl_loss": 0.003,
-            "critic/rewards/mean": 0.5, "perf/total_num_tokens": 4096,
+            "critic/rewards/mean": -0.5, "timing_s/reward": 0.25, "perf/total_num_tokens": 4096,
             "timing_s/step": 2.0, "perf/time_per_step": 2.0, "perf/throughput": 1024.0,
         }
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             logger.log(data=sample, step=1)
         self.assertEqual(parse_lines(out.getvalue().splitlines()), {
-            1: dict(loss=-0.012, kl=0.003, reward=0.5, tokens=4096, step_time_s=2.0, throughput=1024)
+            1: dict(loss=-0.012, kl=0.003, reward=-0.5, reward_time_s=0.25,
+                    tokens=4096, step_time_s=2.0, throughput=1024)
         })

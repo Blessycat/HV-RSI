@@ -54,12 +54,14 @@ def check_inputs(paths):
             raise ValueError(f"set {key} to an existing absolute local path")
 
 
-def prepare(args, policy):
+def prepare(args, policy, *, simulation=False):
     inputs = {k: os.environ.get(k, "") for k in ("MODEL_PATH", "TRAIN_FILE", "VAL_FILE")}
     check_inputs(inputs)
     repo = args.verl
     if not (repo / ".git").exists() or not (repo / "verl/trainer/main_ppo.py").is_file():
         raise ValueError("expected a veRL Git checkout at --verl")
+    if (repo / ".hv-rsi-simulation").exists() != simulation:
+        raise ValueError("Quick Start fixtures can only run inside the offline simulation")
     if args.out.is_relative_to(repo):
         raise ValueError("--out must be outside the veRL checkout")
     if git(repo, "status", "--porcelain"):
@@ -87,13 +89,15 @@ def prepare(args, policy):
                timeout=args.timeout, probe_steps=probe_steps, probe_min_speedup=args.probe_min_speedup,
                rounds=args.rounds, goal=args.goal, adaptive=args.adaptive, evolve=not args.fixed_workflow,
                agent=args.agent, model=args.model, allow_source_edits=args.allow_source_edits, checks={})
-    if args.command == "run":
+    if simulation:
+        cfg.update(simulation=True, agent="demo", model="offline-rules")
+    elif args.command == "run":
         provider = agent_config(cfg)
         provider.validate()
         cfg["model"] = provider.model
 
     args.out.mkdir(parents=True, exist_ok=True)
-    run = Path(tempfile.mkdtemp(dir=args.out, prefix="hv-"))
+    run = Path(tempfile.mkdtemp(dir=args.out, prefix="demo-" if simulation else "hv-"))
     print(f"Run directory: {run}", file=sys.stderr, flush=True)
     target = run / "target"
     git(repo, "clone", "-q", "--no-hardlinks", "--no-checkout", str(repo), str(target))
@@ -138,6 +142,8 @@ def resume(run, rounds=None):
     with locked(run / ".run.lock"):
         checkpoint = json.loads((run / "checkpoint.json").read_text())
         cfg = json.loads((run / "adapter.json").read_text())
+        if cfg.get("simulation"):
+            raise ValueError("Quick Start is a fixed offline exercise. Run quickstart again to replay it.")
         if cfg != checkpoint.get("config") or cfg.get("format_version") != 2:
             raise ValueError("experiment configuration differs from checkpoint")
         check_inputs(cfg["inputs"])

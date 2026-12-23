@@ -24,7 +24,10 @@ _FIELDS = {
 }
 PHASES = ("gen", "old_log_prob", "ref", "reward", "adv", "update_actor", "update_weights",
           "switch_to_rollout", "switch_to_trainer")
-_FIELDS.update({f"timing_s/{name}": name for name in PHASES})
+# A reward can be negative. It must never be validated as a timer or used as a
+# duration when timing_s/reward is absent.
+PHASE_FIELDS = {name: "reward_time_s" if name == "reward" else name for name in PHASES}
+_FIELDS.update({f"timing_s/{name}": key for name, key in PHASE_FIELDS.items()})
 _ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 _STEP = re.compile(r"(?<![\w/.-])step\s*[:=]\s*(\d+)(?=\s|$)")
 _PAIR = re.compile(r"(?<![\w/.-])([\w/.-]+)\s*[:=]\s*([^\s,]*)")

@@ -2,6 +2,28 @@
 
 HV-RSI 用来给 **veRL 强化学习训练**做性能调优。它测量一次基线，让两个 Agent 分别尝试改进样本生成和训练组批，再用实际训练结果决定哪些改动能留下。下一轮从已验证的最佳版本出发，参考之前成功和失败的方案继续搜索。
 
+## Quick Start
+
+在 Linux、macOS 或 WSL 上准备 Python 3.10+、Git 和 Bash。下面三行命令可以跑完一次离线演示，无需安装依赖、GPU、训练数据或 API 密钥。
+
+```bash
+git clone https://github.com/Blessycat/HV-RSI.git
+cd HV-RSI
+python3 -m verl_rsi quickstart
+```
+
+你会看到三轮调优。第一轮合并两项改动，第二轮淘汰一个吞吐过低、一个奖励下降的候选。第三轮读取失败记录，缩减到一个探索分支，重新选择生成并发上限。演示用本地规则和模拟日志驱动实际调度与验收流程，输出的加速比仅供理解流程。
+
+```bash
+python3 -m verl_rsi ui --out ./runs/quickstart
+```
+
+打开 [本地看板](http://127.0.0.1:18880)，点「第 2 轮 · 训练侧」，将指标切到 Reward，就能看到为什么更快的候选也会被淘汰。
+
+**[Quick Start 图文指南](docs/quickstart.md)** · [接入真实 veRL 训练](docs/quickstart.md#3-换成真实的-verl-训练) · [源码导读](docs/architecture.md)
+
+## 技术栈
+
 | 层次 | 当前实现 |
 | --- | --- |
 | 调优控制 | HV-RSI 内置多 Agent、DAG 调度、Git 工作树隔离、经验检索、评测和工作流演化 |
@@ -10,18 +32,16 @@ HV-RSI 用来给 **veRL 强化学习训练**做性能调优。它测量一次基
 | 训练后端 | Actor 和 Reference 都用 Megatron |
 | 调优 Agent | Codex CLI、OpenAI 兼容 API 或 Anthropic 兼容 API |
 
-HV-RSI 直接包含从 [RedRSI-RL](https://github.com/redai-studio/RedRSI-RL/tree/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e) 移植和改写的通用代码。普通克隆即可获得完整控制器，无需下载或安装 RedRSI-RL。[源码导读和移植范围](docs/architecture.md) · [模型服务接入](docs/agents.md) · [来源说明](NOTICE)
+HV-RSI 直接包含从 [RedRSI-RL](https://github.com/redai-studio/RedRSI-RL/tree/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e) 移植和改写的通用代码。普通克隆即可获得完整控制器，无需下载或安装 RedRSI-RL。[模型服务接入](docs/agents.md) · [来源说明](NOTICE)
 
 **验证范围**　训练配方针对单机 CUDA、训推共卡、TP=1。每个候选启动独立的 veRL 训练进程。当前用 CPU 模拟训练验证了控制流程，并用 veRL v0.10.0 的真实配置和日志格式做了兼容性测试。两套后端还需要在 GPU 上跑训练，暂未实现常驻引擎热调优。
 
 ## 安装
 
-在 Linux 上准备 Python 3.10+、Git 和 Bash。控制器只依赖 Python 标准库。也可以在仓库根目录直接使用 `python -m verl_rsi` 代替 `hv-rsi`。
+在仓库根目录执行下面的命令安装 `hv-rsi`。控制器只依赖 Python 标准库。也可以在仓库根目录直接使用 `python3 -m verl_rsi` 代替 `hv-rsi`。
 
 ```bash
-git clone https://github.com/Blessycat/HV-RSI.git
-cd HV-RSI
-python -m pip install -e .
+python3 -m pip install -e .
 hv-rsi --help
 ```
 
@@ -65,8 +85,12 @@ ROLLOUT=sglang
 
 ```bash
 hv-rsi init hv-rsi.yaml
+# 只检查本地路径、配置和训练依赖，不启动 GPU 或调用模型
+hv-rsi up hv-rsi.yaml --check-only --baseline-only
+# 检查通过后再实际运行基线
 hv-rsi up hv-rsi.yaml --baseline-only
-# 环境检查通过并配置 Agent 后，启动一个独立的调优任务
+# 配置 Agent 后，先预检再启动一个独立的调优任务
+hv-rsi up hv-rsi.yaml --check-only
 hv-rsi up hv-rsi.yaml
 ```
 

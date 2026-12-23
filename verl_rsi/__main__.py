@@ -1,65 +1,121 @@
-"""HV-rsi CLI."""
+"""HV-RSI command line."""
 import argparse
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 
 from .backends import DEFAULT_ROLLOUT, ROLLOUTS
-from .gate import ROOT
-from .runner import launch
+from .core.control import send_control_command
+from .observability import export_run, serve, status
+from .runner import launch, resume
+from . import recipe
 from .score import Policy, compare, measure
 
 
-def main():
-    parser = argparse.ArgumentParser(prog="python -m verl_rsi",
-                                     description="HV-rsi | veRL GRPO, SGLang or vLLM + Megatron")
-    commands = parser.add_subparsers(dest="command", required=True)
+def parser():
+    cli = argparse.ArgumentParser(prog="hv-rsi", description="veRL GRPO optimization with SGLang or vLLM + Megatron")
+    commands = cli.add_subparsers(dest="command", required=True)
+    init = commands.add_parser("init", help="write a veRL job recipe without replacing an existing file")
+    init.add_argument("path", type=Path, nargs="?", default=Path("hv-rsi.yaml"))
+    up = commands.add_parser("up", help="launch a veRL job from a YAML recipe")
+    up.add_argument("path", type=Path)
+    up.add_argument("--baseline-only", action="store_true")
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--steps", type=int, default=5, help="total training steps including warmup")
+    common.add_argument("--steps", type=int, default=5, help="training steps including warmup")
     common.add_argument("--warmup", type=int, default=1)
     for flag in ("loss_tol", "kl_tol", "reward_drop", "token_drift"):
         common.add_argument("--" + flag.replace("_", "-"), type=float, default=getattr(Policy, flag))
-    compare_cmd = commands.add_parser("compare", parents=[common], help="compare two veRL logs offline")
-    compare_cmd.add_argument("--reference", type=Path, required=True)
-    compare_cmd.add_argument("--candidate", type=Path, required=True)
-    compare_cmd.add_argument("--devices", type=int, required=True)
-    for cmd, help_msg in (("baseline", "one training job without an agent"),
-                          ("run", "baseline plus RedRSI optimization rounds")):
-        cmd_parser = commands.add_parser(cmd, parents=[common], help=help_msg)
-        cmd_parser.add_argument("--redrsi", type=Path,
-                                default=Path(os.environ.get("REDRSI_SRC") or ROOT / "third_party/RedRSI-RL"),
-                                help="override REDRSI_SRC or the pinned RedRSI-RL submodule")
-        cmd_parser.add_argument("--rollout-backend", choices=tuple(ROLLOUTS), default=DEFAULT_ROLLOUT,
-                                help="rollout engine for all trials (default: sglang). Training always uses Megatron.")
-        cmd_parser.add_argument("--verl", type=Path, required=True)
-        cmd_parser.add_argument("--gpus", required=True, help="ordered CUDA IDs, e.g. 0,1")
-        cmd_parser.add_argument("--out", type=Path, default=Path("runs"))
-        cmd_parser.add_argument("--timeout", type=int, default=3600, help="seconds per training job")
-        cmd_parser.set_defaults(rounds=1, allow_source_edits=False)
-        if cmd == "run":
-            cmd_parser.add_argument("--rounds", type=int)
-            cmd_parser.add_argument("--allow-source-edits", action="store_true",
-                                    help="also execute candidate Python changes in backend workers")
-    a = parser.parse_args()
+    logs = commands.add_parser("compare", parents=[common], help="compare two veRL logs offline")
+    logs.add_argument("--reference", type=Path, required=True)
+    logs.add_argument("--candidate", type=Path, required=True)
+    logs.add_argument("--devices", type=int, required=True)
+    for cmd, msg in (("baseline", "measure the original checkout without an agent"),
+                     ("run", "start a new optimization campaign")):
+        job = commands.add_parser(cmd, parents=[common], help=msg)
+        job.add_argument("--rollout-backend", choices=tuple(ROLLOUTS), default=DEFAULT_ROLLOUT,
+                         help="default sglang, training always uses Megatron")
+        job.add_argument("--verl", type=Path, required=True)
+        job.add_argument("--gpus", required=True, help="ordered CUDA IDs, e.g. 0,1")
+        job.add_argument("--out", type=Path, default=Path("runs"))
+        job.add_argument("--timeout", type=int, default=3600, help="seconds per training or check process")
+        job.add_argument("--check", type=Path, action="append", default=[], help="trusted extra acceptance check")
+        if cmd == "baseline":
+            job.set_defaults(rounds=1, agent="cli", goal="", allow_source_edits=False, probe_steps=None,
+                             probe_min_speedup=0.0, model="", adaptive=False, fixed_workflow=True)
+            continue
+        job.add_argument("--rounds", type=int, default=1)
+        job.add_argument("--pause-after", type=int, help="pause at the end of this round")
+        job.add_argument("--probe-steps", type=int, help="screening steps, default same as --steps")
+        job.add_argument("--probe-min-speedup", type=float, default=0.0,
+                         help="minimum ratio to the matching baseline prefix for a branch to reach merge")
+        job.add_argument("--agent", choices=("cli", "openai", "anthropic"), default="cli")
+        job.add_argument("--model", default="", help="model used by the planning and exploration agents")
+        job.add_argument("--goal", default="Improve end-to-end training throughput while preserving numerical parity.")
+        job.add_argument("--allow-source-edits", action="store_true", help="also execute CLI agent worker edits")
+        modes = job.add_mutually_exclusive_group()
+        modes.add_argument("--adaptive", action="store_true", help="allow one or two exploration branches")
+        modes.add_argument("--fixed-workflow", action="store_true", help="disable workflow mutations")
+    for name, desc in (("status", "inspect a campaign"), ("pause", "pause after the current round"),
+                       ("direct", "give the planner a persistent instruction"), ("stop", "stop after the current round"),
+                       ("resume", "continue from a checkpoint"), ("export", "write a filtered run archive")):
+        sub = commands.add_parser(name, help=desc)
+        sub.add_argument("run", type=Path)
+        if name == "direct":
+            sub.add_argument("text")
+        if name == "resume":
+            sub.add_argument("--rounds", type=int, help="new total round budget, including completed rounds")
+        if name == "export":
+            sub.add_argument("--out", type=Path, required=True)
+    ui = commands.add_parser("ui", help="serve the read-only dashboard on localhost")
+    ui.add_argument("--out", type=Path, default=Path("runs"))
+    ui.add_argument("--port", type=int, default=18880)
+    return cli
+
+
+def dispatch(a):
+    if a.command == "init":
+        return recipe.init_recipe(a.path)
+    if a.command == "up":
+        return dispatch(parser().parse_args(recipe.arguments(a.path, a.baseline_only)))
+    if a.command == "ui":
+        if not 1 <= a.port <= 65535:
+            raise ValueError("port must be in 1..65535")
+        return serve(a.out.resolve(), a.port)
+    if hasattr(a, "run"):
+        run = a.run.resolve()
+        if a.command == "status":
+            return status(run)
+        if a.command == "resume":
+            return resume(run, a.rounds)
+        if a.command == "export":
+            return {"archive": str(export_run(run, a.out.resolve()))}
+        return send_control_command(run, a.command, getattr(a, "text", ""))
     if a.command != "compare":
         ids = a.gpus.split(",")
         if len(set(ids)) != len(ids) or not all(re.fullmatch("0|[1-9][0-9]*", s) for s in ids):
-            parser.error("provide distinct comma-separated numeric GPU IDs")
+            raise ValueError("provide distinct comma-separated numeric GPU IDs")
+        if a.command == "run" and a.pause_after is not None and not 1 <= a.pause_after <= a.rounds:
+            raise ValueError("pause-after must be within the requested round budget")
         a.devices = len(ids)
-        a.redrsi, a.verl, a.out = a.redrsi.resolve(), a.verl.resolve(), a.out.resolve()
+        a.verl, a.out = a.verl.resolve(), a.out.resolve()
+    policy = Policy(a.devices, a.steps, a.warmup, a.loss_tol, a.reward_drop, a.kl_tol, a.token_drift)
+    if a.command == "compare":
+        return compare(measure(a.reference, policy), measure(a.candidate, policy), policy)
+    return launch(a, policy)
+
+
+def main():
+    cli = parser()
     try:
-        policy = Policy(a.devices, a.steps, a.warmup, a.loss_tol, a.reward_drop, a.kl_tol, a.token_drift)
-        if a.command == "compare":
-            result = compare(measure(a.reference, policy), measure(a.candidate, policy), policy)
-        else:
-            result = launch(a, policy)
-        print(json.dumps(result, indent=2, allow_nan=False))
+        result = dispatch(cli.parse_args())
+        if result is None:
+            return 0
+        print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
         return 0 if result.get("accepted", True) else 1
-    except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
-        parser.exit(2, f"HV-rsi: {exc}\n")
+    except (ValueError, OSError, RuntimeError, KeyError, subprocess.SubprocessError) as exc:
+        cli.exit(2, f"HV-RSI: {exc}\n")
 
 
 if __name__ == "__main__":

@@ -1,31 +1,35 @@
-# HV-rsi
+# HV-RSI
 
-面向 [veRL](https://github.com/verl-project/verl) 的强化学习训练性能调优框架。当前配方运行 GRPO，默认采用 **SGLang 生成 + Megatron 训练**，也可选择 **vLLM 生成 + Megatron 训练**。优化对象是 veRL 的配置和可选的 worker 代码。Coding Agent 由 Codex CLI 提供，独立于训练时的生成引擎。
+HV-RSI 用来给 **veRL 强化学习训练**做性能调优。它测量一次基线，让两个 Agent 分别尝试改进样本生成和训练组批，再用实际训练结果决定哪些改动能留下。下一轮从已验证的最佳版本出发，参考之前成功和失败的方案继续搜索。
 
-[从入口读到一次调优结束](docs/architecture.md) · [RedRSI-RL 上游版本](https://github.com/redai-studio/RedRSI-RL/tree/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e) · [双后端训练脚本](examples/grpo_megatron.sh)
+| 层次 | 当前实现 |
+| --- | --- |
+| 调优控制 | HV-RSI 内置多 Agent、DAG 调度、Git 工作树隔离、经验检索、评测和工作流演化 |
+| 强化学习 | [veRL v0.10.0](https://github.com/verl-project/verl/tree/v0.10.0) 的 GRPO 训练流程 |
+| 推理后端 | 默认 SGLang，可选 vLLM。一次实验固定一种 |
+| 训练后端 | Actor 和 Reference 都用 Megatron |
+| 调优 Agent | Codex CLI、OpenAI 兼容 API 或 Anthropic 兼容 API |
 
-当前配方面向 **单机 CUDA、训推共卡、TP=1**。每次评测都重新启动 veRL 和本地 Ray。双后端已通过 CPU 配置与调度测试，尚未完成真实 GPU 训练。未接入 Relax 的常驻引擎热更新，也没有做多机、昇腾或异步分离部署的验证。
+HV-RSI 直接包含从 [RedRSI-RL](https://github.com/redai-studio/RedRSI-RL/tree/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e) 移植和改写的通用代码。普通克隆即可获得完整控制器，无需下载或安装 RedRSI-RL。[源码导读和移植范围](docs/architecture.md) · [模型服务接入](docs/agents.md) · [来源说明](NOTICE)
 
-## 一轮调优做什么
+**验证范围**　训练配方针对单机 CUDA、训推共卡、TP=1。每个候选启动独立的 veRL 训练进程。当前用 CPU 模拟训练验证了控制流程，并用 veRL v0.10.0 的真实配置和日志格式做了兼容性测试。两套后端还需要在 GPU 上跑训练，暂未实现常驻引擎热调优。
 
-1. 从本地 veRL 的干净提交复制一份独立 Git 仓库，跑一遍基线。基线失败就停止，暂不调用 Agent。
-2. RedRSI 的规划节点查询历史经验。两个 Explorer 并行工作，一个调整所选推理引擎的显存和请求并发，另一个调整 Megatron 组批的 token 预算。
-3. 两份候选各在一个 Git 工作树里，用基线的同一组卡依次跑训练。缺步、非有限数、数值偏差过大、越界改动都会挡在合并前。
-4. RedRSI 合并通过检查的改动，重新启动一次 veRL 验证组合效果。仅当复验通过且吞吐超过当前最佳值时，更新最佳提交。
-5. 每轮保存试过的参数、结果和工作流变化。同一输出目录下的后续任务可以继续检索经验。实验结束后导出相对初始提交的 `best.patch`。不会向原始仓库提交。
+## 安装
 
-一次 `run --rounds 1` 通常启动 4 个训练进程，分别是基线、两次候选评测、一次合并复验。默认每次 5 步，最多约 20 个训练步。所有候选都失败时跳过合并复验。每轮使用两个分支，保留上游的工作流演化逻辑，固定卡组和分支数。
-
-## 准备环境
-
-RedRSI-RL 作为 Git 子模块固定在 `third_party/RedRSI-RL`。第一次克隆时加 `--recurse-submodules`，已有仓库可以在项目根目录执行下面的初始化命令。已有独立的 RedRSI-RL 时，可用 `--redrsi /path/to/RedRSI-RL` 或 `REDRSI_SRC` 覆盖子模块路径，命令行优先。
-
-推荐 Linux、Python 3.10–3.12、Git、Bash。适配层只使用标准库。训练需要已有可运行的 veRL 环境，含 Ray、PyTorch、所选推理后端、Megatron Core、Megatron Bridge 和对应的 CUDA 扩展。请按 [veRL v0.10.0 的安装说明和依赖](https://github.com/verl-project/verl/tree/v0.10.0) 选择匹配的环境。`run` 还需要已登录的 Codex CLI，`baseline` 和 `compare` 不需要。
+在 Linux 上准备 Python 3.10+、Git 和 Bash。控制器只依赖 Python 标准库。也可以在仓库根目录直接使用 `python -m verl_rsi` 代替 `hv-rsi`。
 
 ```bash
-git submodule update --init third_party/RedRSI-RL
-git clone --branch v0.10.0 https://github.com/verl-project/verl.git ../verl
+git clone https://github.com/Blessycat/HV-RSI.git
+cd HV-RSI
+python -m pip install -e .
+hv-rsi --help
+```
 
+只查看已有实验、对比日志或运行 CPU 测试，可以跳过训练环境。需要实际训练时，在装好 PyTorch、Ray、Megatron、相应推理引擎及 CUDA 扩展的 veRL 环境内安装 HV-RSI。`--verl` 指向待调优的干净 Git 工作区。运行时会复制指定提交，随后只在副本上改代码和提交。
+
+```bash
+# 如已有对应版本的 veRL，可以直接设置 VERL_SRC
+git clone --branch v0.10.0 https://github.com/verl-project/verl.git ../verl
 export VERL_SRC="$(realpath ../verl)"
 export MODEL_PATH=/models/Qwen3-0.6B
 export TRAIN_FILE="$HOME/data/gsm8k/train.parquet"
@@ -48,17 +52,30 @@ python "$VERL_SRC/examples/data_preprocess/gsm8k.py" --local_save_dir "$HOME/dat
 | 省略参数或 `--rollout-backend sglang` | SGLang | Megatron | `<out>/experience_bank.json` |
 | `--rollout-backend vllm` | vLLM | Megatron | `<out>/experience_bank.vllm.json` |
 
-一次任务从基线到合并复验固定同一后端。启动失败会报错，避免中途切换后端影响比较。veRL v0.10.0 的两套可选依赖指定了不同的 PyTorch 版本，建议分别准备容器或虚拟环境。在对应环境中设置以下变量之一。该变量用于把同一选项传给下面的命令，CLI 自身默认使用 SGLang。
+一次任务从基线到合并复验固定同一后端。启动失败会报错，避免中途切换后端影响比较。建议为两套推理后端分别准备匹配的训练环境。下面用一个变量把选择传给各条命令。
 
 ```bash
 ROLLOUT=sglang
 # 使用 vLLM 时，在对应的训练环境中设置 ROLLOUT=vllm
 ```
 
+## 用一份配置启动
+
+在准备好训练环境后，下面的 [YAML 模板](verl_rsi/resources/recipe.yaml) 将使用上面设置的 `VERL_SRC`。先检查卡号和模型服务。若要使用 vLLM，只需要在相应训练环境里把 `rollout_backend` 设为 `vllm`。相对路径按配方所在的目录解析。模板不会覆盖已有文件。
+
+```bash
+hv-rsi init hv-rsi.yaml
+hv-rsi up hv-rsi.yaml --baseline-only
+# 环境检查通过并配置 Agent 后，启动一个独立的调优任务
+hv-rsi up hv-rsi.yaml
+```
+
+下面的命令行用法与配方共用同一个启动器，任选一种方式即可。
+
 ## 先跑基线
 
 ```bash
-python -m verl_rsi baseline --rollout-backend "$ROLLOUT" --verl "$VERL_SRC" \
+hv-rsi baseline --rollout-backend "$ROLLOUT" --verl "$VERL_SRC" \
   --gpus 0,1 --steps 5 --warmup 1 --out ./runs
 ```
 
@@ -66,12 +83,19 @@ python -m verl_rsi baseline --rollout-backend "$ROLLOUT" --verl "$VERL_SRC" \
 
 ## 启动调优
 
+下例使用已登录的 Codex CLI。确认当前环境可以实际运行 veRL 并允许向 Agent 服务发送相关信息。
+
 ```bash
-python -m verl_rsi run --rollout-backend "$ROLLOUT" --verl "$VERL_SRC" \
-  --gpus 0,1 --rounds 1 --steps 5 --warmup 1 --timeout 3600 --out ./runs
+hv-rsi run --rollout-backend "$ROLLOUT" --verl "$VERL_SRC" \
+  --gpus 0,1 --rounds 3 --steps 5 --warmup 1 --probe-steps 3 \
+  --probe-min-speedup 0.90 --adaptive --timeout 3600 --out ./runs
 ```
 
-每次 `run` 都会重新测基线。`--timeout` 按每个训练进程计秒。`--gpus` 支持 1、2、4、8、16 个互不重复的数字 ID。训练数据量要够跑完指定步数。可以用 `CODEX_MODEL` 选择模型，用 `CODEX_BIN` 指定 CLI 的绝对路径。
+`--rounds` 是调优轮数，`--steps` 是每次完整训练验证的步数。上面的命令先测 5 步基线。每个候选用 3 步初筛，和基线前 3 步比较，双方都去掉第 1 步计算吞吐。如果吞吐低于基线的 90%，该候选不进合并。合并后重新跑满 5 步。第一轮至多跑 5 + 3 + 3 + 5 = 16 个训练步，后续轮复用基线。
+
+默认跑 1 轮，初筛和复验步数相同，初筛不设最低加速比。默认保留两个探索分支。`--adaptive` 允许根据失败率和资源利用调整为一到两个分支。`--fixed-workflow` 可以关闭所有工作流变化。
+
+每个新 `run` 都会重新测基线。`--timeout` 按每个训练进程计秒。`--gpus` 支持 1、2、4、8、16 个互不重复的数字 ID。训练数据量要够跑完指定步数。可以用 `CODEX_MODEL` 选择模型，用 `CODEX_BIN` 指定 CLI 的绝对路径。使用 HTTP 模型服务可换成 `--agent openai` 或 `--agent anthropic`，见 [Agent 接入说明](docs/agents.md)。
 
 默认小批量适合检查链路，可能根本触及不到并发或组批上限。做性能实验前，请换成有代表性的 `TRAIN_BATCH_SIZE` 和 `ROLLOUT_N`，再固定这些值。两者乘积需能被卡数整除。多个并发实验请分开 `--out` 目录和卡组。
 
@@ -102,35 +126,57 @@ python -m verl_rsi run --rollout-backend "$ROLLOUT" --verl "$VERL_SRC" \
 只想核对已有日志时，可离线运行下面的命令。两份日志都应从第 1 步开始，包含连续的完整窗口。`accepted` 表示通过数值和数据量检查，是否提速看 `speedup`。
 
 ```bash
-python -m verl_rsi compare --reference base.log --candidate trial.log \
+hv-rsi compare --reference base.log --candidate trial.log \
   --devices 2 --steps 5 --warmup 1
 ```
 
-## 结果与复现
+## 查看、干预和恢复实验
 
-每次运行都会打印独立目录 `runs/hv-...`。`run` 完成后，`summary.json` 记录推理和训练后端、初始和最佳提交、吞吐、有效候选次数、最优配置。`trials/*/` 中可以检查具体的 `settings.json`、`train.log` 和成功解析后的 `result.json`。每轮判断见 `steps.jsonl`，本地经验库路径见上表。没有候选产出完整指标时命令会返回非零状态。正常跑完但没有提速时 `patch` 为空。
-
-复验时设置 `ROLLOUT` 为 `summary.json` 的 `rollout_backend`。确认 `summary.json` 的 `base` 与本地 veRL 的 HEAD 一致。在新工作树应用补丁并提交，再用同一套参数运行 `baseline`。若用了源码搜索，先审查补丁。
+启动时会打印运行目录。将下面的 `RUN` 换成该路径。控制命令在轮次边界生效，`pause` 和 `stop` 都会等待正在进行的轮次结束。也可以在启动时指定 `--pause-after 1`。
 
 ```bash
-RUN=/absolute/path/to/runs/hv-REPLACE
-git -C "$VERL_SRC" worktree add --detach "$RUN/replay" HEAD
-git -C "$RUN/replay" apply --check "$RUN/best.patch"
-git -C "$RUN/replay" apply "$RUN/best.patch"
-git -C "$RUN/replay" add -A
-git -C "$RUN/replay" commit -m "Replay HV-rsi candidate"
-python -m verl_rsi baseline --rollout-backend "$ROLLOUT" --verl "$RUN/replay" \
-  --gpus 0,1 --steps 5 --warmup 1 --out ./runs
+RUN=./runs/hv-REPLACE
+hv-rsi status "$RUN"
+hv-rsi direct "$RUN" "优先降低生成耗时，注意显存余量"
+hv-rsi pause "$RUN"
+# 确认 status 显示 paused 后继续。--rounds 包含已完成的轮数
+hv-rsi resume "$RUN" --rounds 5
 ```
+
+`hv-rsi stop "$RUN"` 会在轮次边界收尾。`resume` 从最近一次完整的调优轮次恢复，保留原基线、经验、会话和最佳工作树。启动时需提供相同的训练环境、文件路径和 Agent 访问权限。这里保存的是调优任务状态，不保存 GRPO 优化器和模型的中间训练状态。
+
+```bash
+hv-rsi ui --out ./runs --port 18880
+# 另开终端导出选定实验
+hv-rsi export "$RUN" --out ./report.zip
+```
+
+打开 [本地看板](http://127.0.0.1:18880) 可查看吞吐、曲线、阶段时间和 DAG。导出的 ZIP 仅收录筛选后的指标、工作流记录、经验统计以及符合格式的纯数值配置补丁。源码补丁、Agent 会话和原始日志留在本地。
+
+## 使用实验结果
+
+先看 `summary.json` 的 `improved`、`speedup` 和 `best_settings`。未超过历史最佳值时仍保留原来的最佳版本。没有提速时不会生成补丁。更细的记录在 `steps.jsonl`、`trials/*/train.log`、`trials/*/result.json` 和 `workflow_history/`。如果所有候选都未能完成有效测量，命令会返回非零状态。
+
+`target/` 始终指向当前已验证的版本。保持数据、后端和训练批量不变，可以用它重测最佳版本，无需调用 Agent。含源码改动时先审查 `best.patch`。
+
+```bash
+hv-rsi baseline --verl "$RUN/target" --rollout-backend "$ROLLOUT" \
+  --gpus 0,1 --steps 5 --warmup 1 --out ./recheck
+```
+
+`best.patch` 是相对初始 veRL 提交的累计差异。如果把配置移入已有训练脚本，请按照[训练配方](verl_rsi/resources/grpo_megatron.sh)映射成 Hydra 参数。仅将两个 JSON 文件放进原生 veRL 目录不会改变其运行参数。
 
 ## 开发和测试
 
-入口在 [__main__.py](verl_rsi/__main__.py)。[runner.py](verl_rsi/runner.py) 接入上游控制器，[gate.py](verl_rsi/gate.py) 控制候选范围并执行[训练脚本](examples/grpo_megatron.sh)，[metrics.py](verl_rsi/metrics.py) 和 [score.py](verl_rsi/score.py) 解析日志并比较结果。
-
 ```bash
+# 无需模型、GPU 或外部服务
+env -u VERL_SRC python -B -m unittest discover -s tests -v
+
+# 额外校验 veRL v0.10.0 的 Hydra 配置和 LocalLogger
 python -m pip install hydra-core==1.3.2
-VERL_SRC="$(realpath ../verl)" \
-  python -B -m unittest discover -s tests -v
+VERL_SRC="$(realpath ../verl)" python -B -m unittest discover -s tests -v
 ```
 
-CPU 测试使用真实的 RedRSI 控制器、Git 工作树、veRL Hydra 配置和日志格式化代码。测试里的 Agent 与训练程序是替身，只检查调度、参数传递、验收和补丁生成。没有初始化子模块且未设置 REDRSI_SRC，或未指定 VERL_SRC 时，对应集成测试会跳过。当前未完成真实 GPU 训练验收。
+测试在临时 Git 仓库内执行，使用本地模拟 Agent 与训练器。完整链路测试见 [test_campaign.py](tests/test_campaign.py)，双后端配置测试见 [test_hydra.py](tests/test_hydra.py)。
+
+[Apache-2.0](LICENSE) · [NOTICE](NOTICE)

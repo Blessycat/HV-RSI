@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HV-RSI · 训练调优</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f5f7f9;
+      color: #14263b;
+      font:
+        14px/1.55 system-ui,
+        "PingFang SC",
+        "Microsoft YaHei",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    header > div {
+      max-width: 1300px;
+      margin: auto;
+      padding: 0 28px;
+    }
+    header {
+      background: #10283e;
+      color: white;
+    }
+    header > div,
+    .line,
+    .tools,
+    .pickers,
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    header > div {
+      padding-block: 16px;
+    }
+    b.logo {
+      font-size: 19px;
+      letter-spacing: 1px;
+    }
+    .logo i {
+      display: inline-block;
+      width: 5px;
+      height: 15px;
+      transform: skew(-17deg);
+      background: #5ae1ce;
+      box-shadow: 8px 0 #5ae1ce;
+      margin: 0 17px 0 2px;
+    }
+    #sync {
+      margin-left: auto;
+      color: #aad3d7;
+      font-size: 12px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 22px;
+    }
+    h2 {
+      font-size: 16px;
+    }
+    .tools {
+      margin: 25px 0 18px;
+    }
+    .tools select,
+    .line .pickers,
+    .line > small:last-child {
+      margin-left: auto;
+    }
+    select {
+      font: inherit;
+      border: 1px solid #ced9e1;
+      border-radius: 7px;
+      color: inherit;
+      background: white;
+      padding: 6px 10px;
+      max-width: 100%;
+    }
+    small,
+    .muted,
+    .legend {
+      color: #5c6f81;
+      font-size: 13px;
+    }
+    .kpis,
+    .panels {
+      display: grid;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .kpis {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .panels {
+      grid-template-columns: 1.35fr 1fr;
+    }
+    article {
+      padding: 18px 20px;
+      background: white;
+      border: 1px solid #dee5eb;
+      border-radius: 12px;
+      min-width: 0;
+    }
+    .kpis strong {
+      display: block;
+      font-size: 26px;
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+    .kpis article:nth-child(3) strong {
+      color: #007d71;
+    }
+    section {
+      margin-bottom: 14px;
+    }
+    .scroll {
+      overflow: auto;
+      max-height: 325px;
+      margin-top: 12px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      white-space: nowrap;
+      text-align: right;
+      font-size: 13px;
+    }
+    th,
+    td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #e8edf1;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #f6f8fa;
+      color: #516578;
+      font-weight: 500;
+      z-index: 1;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    tbody tr:last-child td {
+      border: 0;
+    }
+    td.track {
+      width: 42%;
+      min-width: 105px;
+    }
+    .track span {
+      display: block;
+      height: 11px;
+      border-radius: 3px;
+      background: #2581bc;
+    }
+    .track span.gpu {
+      background: #008e83;
+    }
+    .ok {
+      color: #067167;
+      background: #dcf4ed;
+    }
+    .bad {
+      color: #a63627;
+      background: #feede9;
+    }
+    .chip {
+      display: inline-block;
+      font-size: 12px;
+      border-radius: 6px;
+      padding: 3px 8px;
+    }
+    .neutral {
+      color: #4b6180;
+      background: #e6edf6;
+    }
+    #dag td {
+      padding-block: 3px;
+    }
+    #dag .chip {
+      padding-block: 1px;
+    }
+    #dag {
+      margin-bottom: 6px;
+    }
+    #plot {
+      width: 100%;
+      height: 230px;
+      margin: 12px 0 3px;
+    }
+    .legend {
+      font-size: 12px;
+    }
+    .legend i {
+      display: inline-block;
+      width: 18px;
+      height: 3px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    #budget,
+    #info {
+      line-height: 1.8;
+      margin-top: 10px;
+      overflow-wrap: anywhere;
+    }
+    #message {
+      padding: 80px 0;
+      text-align: center;
+      color: #5c6f81;
+    }
+    #foot {
+      padding-bottom: 32px;
+      font-size: 12px;
+      color: #5c6f81;
+    }
+    #foot span {
+      display: inline-block;
+      color: #273e58;
+      margin: 0 12px 0 4px;
+      font-weight: 600;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 900px) {
+      .panels {
+        grid-template-columns: 1fr;
+      }
+      .kpis {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    @media (max-width: 600px) {
+      main,
+      header > div {
+        padding-inline: 14px;
+      }
+      article {
+        padding: 14px;
+      }
+      .kpis strong {
+        font-size: 21px;
+      }
+      .tools select,
+      .line .pickers {
+        margin-left: 0;
+      }
+      .pickers {
+        gap: 6px;
+        width: 100%;
+      }
+      .pickers select {
+        flex: 1;
+        min-width: 0;
+      }
+      .tools select {
+        width: 100%;
+      }
+      #sync {
+        display: none;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <b class="logo"><i></i>HV-RSI</b><span>训练调优</span><span id="sync" role="status"></span>
+    </div>
+  </header>
+  <main>
+    <div class="tools">
+      <h1>实验概览</h1>
+      <span id="engine"></span><span id="state"></span
+      ><select aria-label="选择实验" id="run"></select>
+    </div>
+    <p id="message">正在读取本地记录…</p>
+    <div id="data" hidden>
+      <div class="kpis">
+        <article><small>基线吞吐 · token/s</small><strong id="base"></strong></article>
+        <article><small>最佳吞吐 · token/s</small><strong id="best"></strong></article>
+        <article><small>最佳加速比</small><strong id="gain"></strong></article>
+        <article><small>调优轮次</small><strong id="progress"></strong></article>
+      </div>
+      <div class="panels">
+        <article>
+          <div class="line">
+            <h2>训练曲线</h2>
+            <div class="pickers">
+              <select id="trial" aria-label="选择试验"></select>
+              <select id="metric" aria-label="选择指标">
+                <option value="throughput">单卡 TPS</option>
+                <option value="reward">Reward</option>
+                <option value="loss">PG Loss</option>
+                <option value="kl">KL Loss</option>
+                <option value="step_time_s">步耗时（秒）</option>
+              </select>
+            </div>
+          </div>
+          <canvas id="plot" role="img" aria-label="所选试验与基线的逐步训练指标"></canvas>
+          <div class="legend">
+            <span><i style="background: #91a5bd"></i>基线</span
+            ><span><i style="background: #008e83"></i>所选试验</span><span>横轴为训练步，含预热</span>
+          </div>
+          <div id="info" class="muted"></div>
+        </article>
+        <article>
+          <div class="line">
+            <h2>任务调度</h2>
+            <select id="round" aria-label="选择调优轮次"></select>
+          </div>
+          <div class="scroll" id="dag"></div>
+          <div class="legend">
+            <span><i style="background: #2581bc"></i>CPU</span><span><i style="background: #008e83"></i>GPU</span
+            ><span>条形对齐任务的起止时间</span>
+          </div>
+        </article>
+      </div>
+      <section>
+        <article>
+          <div class="line">
+            <h2>试验明细</h2>
+            <small>通过数值检查的候选仍需合并复验</small>
+          </div>
+          <div class="scroll" id="trials"></div>
+          <div id="budget" class="muted"></div>
+        </article>
+      </section>
+      <section>
+        <article>
+          <div class="line">
+            <h2>每轮复验与工作流调整</h2>
+            <small id="version"></small>
+          </div>
+          <div class="scroll" id="steps"></div>
+        </article>
+      </section>
+      <div id="foot"></div>
+    </div>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const label = {
+      running: "运行中",
+      completed: "已完成",
+      paused: "已暂停",
+      initializing: "初始化",
+      failed: "失败",
+      pending: "等待中",
+      baseline: "已测基线",
+      stopped: "已停止",
+      ok: "完成",
+      preempted: "已剪枝",
+      rejected: "未通过",
+      skipped: "跳过",
+    };
+    const rules = {
+      bound_fork_width: "按策略限制分支数",
+      revert_to_best_topology: "回退到最佳工作流",
+      insert_prefilter_probes: "插入预检",
+      downsize_probe_gpus_on_gang_wait: "减少预检卡数",
+      partition_mvcc_scopes: "拆分修改范围",
+      remerge_coupled_scopes_on_saturation: "合并关联范围",
+      expand_fork_width_on_plateau: "扩展分支",
+      contract_fork_width_on_contention: "减少分支",
+      specialize_parallel_subsystems: "按子系统分工",
+      compress_planner_bubble: "缩短规划时间",
+      reject_invalid_mutation: "保留原工作流",
+    };
+    const fmt = (n, d = 0, s = "") =>
+      Number.isFinite(n) ? n.toLocaleString("zh-CN", { maximumFractionDigits: d }) + s : "—";
+    const elem = (tag, text, cls = "") => {
+      const e = document.createElement(tag);
+      e.textContent = text;
+      e.className = cls;
+      return e;
+    };
+    function badge(value) {
+      return elem(
+        "span",
+        label[value] || "待记录",
+        "chip " +
+          (["failed", "rejected"].includes(value)
+            ? "bad"
+            : ["ok", "completed", "baseline"].includes(value)
+              ? "ok"
+              : "neutral"),
+      );
+    }
+    function table(id, heads, rows) {
+      const target = $(id);
+      target.replaceChildren();
+      if (!rows.length) {
+        target.append(elem("p", "暂无记录", "muted"));
+        return;
+      }
+      const t = document.createElement("table"),
+        h = t.createTHead().insertRow(),
+        body = t.createTBody();
+      for (const title of heads) h.append(elem("th", title));
+      for (const row of rows) {
+        const tr = body.insertRow();
+        for (const value of row) {
+          const td = tr.insertCell();
+          if (value instanceof Node) {
+            td.append(value);
+            if (value.tagName === "SPAN" && value.hasAttribute("data-track")) td.className = "track";
+          } else td.textContent = value;
+        }
+      }
+      target.append(t);
+    }
+    function select(id, choices, fallback) {
+      const s = $(id),
+        old = s.value;
+      if (
+        s.options.length === choices.length &&
+        choices.every(([key, text], i) => s.options[i].value === key && s.options[i].text === text)
+      )
+        return;
+      s.replaceChildren(...choices.map(([key, text]) => new Option(text, key)));
+      s.value = choices.some(([k]) => k === old) ? old : fallback || "";
+    }
+    const kind = (t) =>
+      (t.step ? "第 " + t.step + " 轮 · " : "") +
+      {
+        baseline: "基线",
+        probe: t.branch === "branch_0" ? "生成侧" : t.branch === "branch_1" ? "训练侧" : "候选",
+        full: "合并复验",
+      }[t.kind];
+    let current = null;
+    function plot() {
+      if (!current) return;
+      const trial = current.trials.find((t) => t.id === $("trial").value),
+        base = current.trials.find((t) => t.kind === "baseline");
+      const canvas = $("plot"),
+        w = canvas.clientWidth,
+        h = canvas.clientHeight,
+        scale = devicePixelRatio || 1;
+      canvas.width = w * scale;
+      canvas.height = h * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(scale, scale);
+      const sets = [base, trial].map((t) => t?.rows.map((row) => row[$("metric").value]) || []);
+      const values = sets.flat().filter(Number.isFinite);
+      ctx.font = "12px system-ui";
+      ctx.fillStyle = "#587083";
+      if (!values.length) {
+        ctx.fillText("等待完整训练记录", 12, h / 2);
+        return;
+      }
+      const n = Math.max(...sets.map((a) => a.length));
+      let lo = values.reduce((x, y) => Math.min(x, y)),
+        hi = values.reduce((x, y) => Math.max(x, y));
+      const pad = (hi - lo || Math.abs(hi) || 1) * 0.1;
+      lo -= pad;
+      hi += pad;
+      const x = (i) => 65 + (n === 1 ? 0.5 : i / (n - 1)) * (w - 86),
+        y = (v) => 12 + ((hi - v) / (hi - lo)) * (h - 38);
+      ctx.textAlign = "right";
+      for (let i = 0; i < 5; i++) {
+        const v = lo + (i * (hi - lo)) / 4;
+        ctx.fillText(Number(v.toPrecision(5)), 59, y(v) + 4);
+        ctx.strokeStyle = "#e1e8ef";
+        ctx.beginPath();
+        ctx.moveTo(65, y(v));
+        ctx.lineTo(w - 18, y(v));
+        ctx.stroke();
+      }
+      ctx.textAlign = "center";
+      for (let i = 0; i < n; i += Math.max(1, Math.ceil(n / 8))) ctx.fillText(i + 1, x(i), h - 5);
+      sets.forEach((seq, i) => {
+        ctx.strokeStyle = ctx.fillStyle = i ? "#008e83" : "#91a5bd";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        seq.forEach((v, j) => {
+          if (Number.isFinite(v)) ctx.lineTo(x(j), y(v));
+        });
+        ctx.stroke();
+        if (n < 60)
+          seq.forEach((v, j) => {
+            if (Number.isFinite(v)) {
+              ctx.beginPath();
+              ctx.arc(x(j), y(v), 3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          });
+      });
+    }
+    function trialInfo() {
+      if (!current) return;
+      const trial = current.trials.find((t) => t.id === $("trial").value);
+      const names = {
+        gen: "生成",
+        ref: "参考策略",
+        reward: "奖励",
+        adv: "优势估计",
+        old_log_prob: "旧策略概率",
+        update_actor: "策略更新",
+        update_weights: "权重同步",
+        switch_to_rollout: "切到生成",
+        switch_to_trainer: "切到训练",
+      };
+      const info = Object.entries(trial?.phase_seconds || {}).map(
+        ([key, v]) => (names[key] || key) + " " + fmt(v, 3, " s"),
+      );
+      $("info").textContent = info.length ? "阶段均值　" + info.join("　") : "所选试验未上报分阶段耗时";
+      const params = Object.entries(trial?.knobs || {}).map(([key, v]) => key.replace("VRSI_", "") + "=" + v);
+      $("budget").textContent = params.length ? "所选试验参数　" + params.join("　") : "";
+      plot();
+    }
+    function dag() {
+      if (!current) return;
+      const nodes = current.workflow.find((w) => String(w.step) === $("round").value)?.nodes || [];
+      const total = Math.max(0.001, ...nodes.map((x) => (x.start_offset_s || 0) + (x.duration_s || 0)));
+      const rows = nodes
+        .slice()
+        .sort((a, b) => a.start_offset_s - b.start_offset_s)
+        .map((n) => {
+          const bar = elem("span", "", n.gpus_requested ? "gpu" : "");
+          bar.dataset.track = "";
+          bar.style.width = Math.max(0.6, (100 * n.duration_s) / total) + "%";
+          bar.style.marginLeft = (100 * n.start_offset_s) / total + "%";
+          return [n.id, bar, fmt(n.duration_s, 2), badge(n.status)];
+        });
+      table("dag", ["节点", "时间线", "秒", "状态"], rows);
+    }
+    function render(data) {
+      const changed = current?.summary.run_id !== data.summary.run_id;
+      current = data;
+      $("message").hidden = true;
+      $("data").hidden = false;
+      const s = data.summary;
+      $("engine").textContent =
+        (s.rollout_backend === "sglang" ? "SGLang" : s.rollout_backend === "vllm" ? "vLLM" : "—") +
+        " / " +
+        (s.training_backend ? "Megatron" : "—");
+      $("state").replaceChildren(badge(s.status));
+      $("base").textContent = fmt(s.baseline_tps, 1);
+      $("best").textContent = fmt(s.best_tps, 1);
+      $("gain").textContent = fmt(s.speedup, 3, "×");
+      $("progress").textContent = fmt(s.current_step) + " / " + fmt(s.max_steps);
+      if (changed) {
+        $("round").replaceChildren();
+        $("trial").replaceChildren();
+      }
+      const trials = data.trials;
+      select(
+        "trial",
+        trials.map((t) => [t.id, kind(t)]),
+        trials.at(-1)?.id,
+      );
+      select(
+        "round",
+        data.workflow.map((r) => [String(r.step), "第 " + r.step + " 轮"]),
+        String(data.workflow.at(-1)?.step),
+      );
+      trialInfo();
+      dag();
+      table(
+        "trials",
+        ["试验", "状态", "相对基线", "整机 TPS", "单卡 TPS", "秒 / 步", "超限项"],
+        trials.map((t) => [
+          kind(t),
+          t.accepted == null ? "无完整结果" : t.accepted ? elem("span", "合格", "chip ok") : badge("rejected"),
+          fmt(t.speedup, 3, "×"),
+          fmt(t.tokens_per_s, 1),
+          fmt(t.per_device_tps, 1),
+          fmt(t.step_time_s, 3),
+          t.failed.join(" · ") || "—",
+        ]),
+      );
+      $("version").textContent = "当前版本 " + fmt(s.workflow_version);
+      table(
+        "steps",
+        ["调优轮次", "复验", "吞吐比", "最佳加速比", "版本", "工作流变化"],
+        data.rounds
+          .slice()
+          .reverse()
+          .map((r) => [
+            fmt(r.step),
+            r.improved ? elem("span", "刷新最佳", "chip ok") : r.accepted ? "未提速" : badge("rejected"),
+            fmt(r.speedup, 3, "×"),
+            fmt(r.best_speedup, 3, "×"),
+            fmt(r.workflow_version),
+            r.changes.map((k) => rules[k] || k).join(" · ") || "无",
+          ]),
+      );
+      $("foot").replaceChildren(
+        "经验库　检索",
+        elem("span", fmt(data.memory.queries) + " 次"),
+        "命中",
+        elem("span", fmt(data.memory.hits) + " 条"),
+        "引用",
+        elem("span", fmt(data.memory.citations) + " 次"),
+        "写入",
+        elem("span", fmt(data.memory.writes) + " 条"),
+      );
+    }
+    let request = 0;
+    async function read(url) {
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) throw Error();
+      return r.json();
+    }
+    async function refresh() {
+      const id = ++request;
+      try {
+        const runs = await read("/api/runs");
+        if (id !== request) return;
+        select(
+          "run",
+          runs.map((s) => [s.run_id, s.run_id]),
+          runs[0]?.run_id,
+        );
+        if (runs.length) {
+          const data = await read("/api/runs/" + encodeURIComponent($("run").value));
+          if (id === request) render(data);
+        } else {
+          $("data").hidden = true;
+          $("message").hidden = false;
+          $("message").textContent = "没有找到实验记录。请确认服务指向运行目录的上一级。";
+          $("engine").textContent = "";
+          $("state").textContent = "";
+          current = null;
+        }
+        $("sync").textContent = "只读 · " + new Date().toLocaleTimeString("zh-CN") + " 更新";
+      } catch {
+        $("sync").textContent = "未能刷新";
+        $("message").textContent = "读取失败，正在重试…";
+        $("message").hidden = false;
+      }
+    }
+    $("run").onchange = refresh;
+    $("trial").onchange = trialInfo;
+    $("round").onchange = dag;
+    $("metric").onchange = plot;
+    window.addEventListener("resize", plot);
+    refresh();
+    setInterval(() => {
+      if (!document.hidden) refresh();
+    }, 5000);
+  </script>
+</html>

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# RedRSI copies this file to the run directory. Resolve the adapter from the launcher.
+# For direct calls from a configured HV-RSI gate environment.
 set -euo pipefail
-cd "${VRSI_ROOT:?}"
-unset PYTHONPATH
-exec "${VRSI_PYTHON:?}" -m verl_rsi.gate "$@"
+cd "$(dirname "${BASH_SOURCE[0]}")"
+exec "${VRSI_PYTHON:-python3}" -m verl_rsi.gate "$@"

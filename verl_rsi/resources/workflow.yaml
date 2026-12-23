@@ -1,0 +1,61 @@
+# Adapted from RedRSI-RL/workflow/default_workflow.yaml (Apache-2.0). Modified for HV-RSI.
+name: hv_rsi_verl_grpo
+version: 1
+description: Resource-constrained self-evolving multi-agent execution DAG for HV-RSI
+evolution_policy:
+  enable_self_evolution: true
+  min_fork_width: 2
+  max_fork_width: 2
+  gang_wait_probe_threshold: 0.18
+  mvcc_partition_on_conflict: true
+  bubble_prune_threshold_s: 2.0
+  plateau_expand_fork: false
+nodes:
+  - id: plan_root
+    role: Bottleneck Profiler & Optimization Architect
+    type: plan
+    depends_on: []
+    resources: {gpus: 0, affinity: none, timeout_s: 90, mem_gb: 4, est_duration_s: 1.5}
+    scope_globs: ["verl_rsi_rollout.json", "verl_rsi_actor.json"]
+  - id: explore_0
+    role: Rollout configuration explorer
+    type: explore
+    depends_on: [plan_root]
+    resources: {gpus: 0, affinity: none, timeout_s: 120, mem_gb: 4, est_duration_s: 2.5}
+    scope_globs: ["verl_rsi_rollout.json"]
+  - id: explore_1
+    role: Megatron configuration explorer
+    type: explore
+    depends_on: [plan_root]
+    resources: {gpus: 0, affinity: none, timeout_s: 120, mem_gb: 4, est_duration_s: 2.5}
+    scope_globs: ["verl_rsi_actor.json"]
+  - id: probe_0
+    role: veRL short training probe #0
+    type: probe
+    depends_on: [explore_0]
+    resources: {gpus: 2, affinity: full_node, timeout_s: 150, mem_gb: 40, est_duration_s: 3.0}
+    scope_globs: ["verl_rsi_rollout.json"]
+  - id: probe_1
+    role: veRL short training probe #1
+    type: probe
+    depends_on: [explore_1]
+    resources: {gpus: 2, affinity: full_node, timeout_s: 150, mem_gb: 40, est_duration_s: 3.0}
+    scope_globs: ["verl_rsi_actor.json"]
+  - id: merge_mvcc
+    role: Conflict-Graph 3-Way WorktreeMVCC Synthesizer
+    type: merge
+    depends_on: [probe_0, probe_1]
+    resources: {gpus: 0, affinity: none, timeout_s: 60, mem_gb: 4, est_duration_s: 1.0}
+    scope_globs: ["verl_rsi_rollout.json", "verl_rsi_actor.json"]
+  - id: verify_full
+    role: GRPO parity and throughput
+    type: verify
+    depends_on: [merge_mvcc]
+    resources: {gpus: 8, affinity: full_node, timeout_s: 300, mem_gb: 320, est_duration_s: 5.0}
+    scope_globs: ["verl_rsi_rollout.json", "verl_rsi_actor.json"]
+  - id: evolve_dag
+    role: Closed-Loop Telemetry & Workflow Mutator
+    type: evolve
+    depends_on: [verify_full]
+    resources: {gpus: 0, affinity: none, timeout_s: 60, mem_gb: 2, est_duration_s: 0.8}
+    scope_globs: ["workflow/workflow.yaml"]

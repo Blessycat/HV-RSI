@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hv-rsi"
+version = "0.2.0"
+description = "An independent RSI controller for veRL GRPO with SGLang or vLLM and Megatron"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = []
+
+[project.scripts]
+hv-rsi = "verl_rsi.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["verl_rsi*"]
+
+[tool.setuptools.package-data]
+verl_rsi = ["resources/*.yaml", "resources/*.json", "resources/*.sh", "dashboard.html"]

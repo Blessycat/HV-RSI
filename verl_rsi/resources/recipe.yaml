@@ -1,0 +1,21 @@
+# HV-RSI veRL GRPO recipe. Modified from RedRSI-RL's RL recipe structure (Apache-2.0).
+# Copy with hv-rsi init, then run hv-rsi up hv-rsi.yaml.
+# Set MODEL_PATH, TRAIN_FILE and VAL_FILE in the training environment.
+verl: "${VERL_SRC}"
+out: ./runs
+gpus: "0,1"
+rollout_backend: sglang
+goal: "Improve end-to-end veRL GRPO throughput while preserving PG loss, KL and reward."
+agent: cli
+model: ""
+rounds: 3
+adaptive: true
+steps: 5
+warmup: 1
+probe_steps: 3
+probe_min_speedup: 0.90
+timeout: 3600
+loss_tol: 0.05
+reward_drop: 0.15
+kl_tol: 0.02
+token_drift: 0.10

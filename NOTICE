@@ -1,0 +1,14 @@
+HV-RSI
+This distribution includes code and data adapted from RedRSI-RL
+by redai-studio and the RedRSI-RL contributors, licensed under Apache-2.0.
+https://github.com/redai-studio/RedRSI-RL/tree/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e
+
+The adapted components include the DAG and Git worktree scheduler, workflow
+evolution and YAML handling, controller design, memory bank, metrics schema,
+agent client, evaluation and default workflow. HV-RSI changes them for
+veRL, backend isolation, checkpointing, constrained editing and independent
+operation. The bundled history is a filtered set of veRL commit references
+from that revision's memory/experience_bank.json. Commit titles refer to
+the respective contributors to https://github.com/verl-project/verl.
+
+The Apache License, Version 2.0 is reproduced in LICENSE.

@@ -1,4 +1,4 @@
-"""Single RedRSI gate. Keep training output separate from the gate protocol."""
+"""HV-RSI veRL gate. Keep training output separate from the gate protocol."""
 from __future__ import annotations
 
 import hashlib
@@ -8,9 +8,11 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from dataclasses import replace
 
 from .backends import ROLLOUTS
-from .score import Policy, compare, measure
+from .core.storage import dump
+from .score import Policy, compare, measure, summarize
 
 ROOT = Path(__file__).resolve().parents[1]
 # filename -> knob -> (environment key, default, inclusive minimum, maximum)
@@ -75,17 +77,10 @@ def validate_tree(repo: Path, cfg: dict, baseline: bool):
     return read_knobs(repo), digests
 
 
-def dump(path, payload, mode="w"):
-    with path.open(mode, encoding="utf-8") as f:
-        json.dump(payload, f, indent=2, allow_nan=False)
-        f.write("\n")
-
-
 def evaluate(repo, rung, phase):
-    run = Path(os.environ["REDRSI_RUN_DIR"]).resolve()
+    run = Path(os.environ["VRSI_RUN_DIR"]).resolve()
     target = run / "target"
-    if (run != Path(os.environ["VRSI_RUN_DIR"]) or
-            target != Path(os.environ["REDRSI_TARGET_REPO"]).resolve() or
+    if (target != Path(os.environ["HV_RSI_TARGET"]).resolve() or
             rung not in ("full", "probe")):
         raise ValueError("wrong gate invocation")
     cfg = json.loads((run / "adapter.json").read_text())
@@ -102,19 +97,23 @@ def evaluate(repo, rung, phase):
     reference = None if initial else json.loads(ref.read_text())
     if reference is not None and any(reference.get(k) != v for k, v in backend.metadata.items()):
         raise ValueError("candidate and baseline must use the same rollout and training engines")
+    if rung == "probe":
+        policy = replace(policy, steps=cfg["probe_steps"])
+        reference = summarize(reference["rows"][:policy.steps], policy)
     prefix = "baseline" if initial else rung
-    trial = Path(tempfile.mkdtemp(dir=run / "trials", prefix=prefix + "-"))
     knobs, files = validate_tree(repo, cfg, initial)
     if not initial:
         if git(repo, "rev-parse", "HEAD") != git(target, "rev-parse", "HEAD"):
             raise ValueError("candidate must not commit changes")
         if not cfg["allow_source_edits"] and knobs == read_knobs(target):
             raise ValueError("no change to effective settings")
+    trial = Path(tempfile.mkdtemp(dir=run / "trials", prefix=prefix + "-"))
     dump(trial / "settings.json", dict(**backend.metadata, worktree=str(repo), rung=rung, knobs=knobs, files=files))
     env = dict(os.environ)
-    for key in ("OPENAI_API_KEY", "CODEX_API_KEY", "ANTHROPIC_API_KEY", "RELAX_BEARER_TOKEN",
-                "GITHUB_TOKEN", "GH_TOKEN", "REDRSI_MEMORY_SKILL_TOKEN"):
+    for key in ("OPENAI_API_KEY", "CODEX_API_KEY", "ANTHROPIC_API_KEY",
+                "GITHUB_TOKEN", "GH_TOKEN", "HV_RSI_MEMORY_SKILL_TOKEN"):
         env.pop(key, None)
+    env.update(cfg["inputs"])
     env.update(cfg["workload"])
     import_paths = [str(repo)]
     if env.get("VRSI_TRAIN_PYTHONPATH"):
@@ -125,7 +124,7 @@ def evaluate(repo, rung, phase):
                TOTAL_STEPS=str(policy.steps))
     log = trial / "train.log"
     with log.open("wb") as f:
-        proc = subprocess.run(["bash", str(ROOT / "examples/grpo_megatron.sh")],
+        proc = subprocess.run(["bash", str(Path(__file__).parent / "resources/grpo_megatron.sh")],
                               cwd=repo, env=env, stdout=f, stderr=subprocess.STDOUT)
     if proc.returncode:
         raise RuntimeError(f"training exited {proc.returncode}, see {log}")
@@ -137,8 +136,12 @@ def evaluate(repo, rung, phase):
         dump(ref, stats, "x")
         reference = stats
     result = compare(reference, stats, policy)
+    if rung == "probe" and result["accepted"] and result["speedup"] < cfg["probe_min_speedup"]:
+        result.update(accepted=False, primary_score=0.0)
+        result["details"]["failed"].append("probe_min_speedup")
     result["details"].update(backend.metadata)
     result["details"]["log"] = str(log)
+    result["details"]["files"] = files
     result["details"]["strategies"] = [k.removeprefix("VRSI_") + "=" + v for k, v in knobs.items()]
     dump(trial / "result.json", {"metrics": result, "stats": stats})
     for i, row in enumerate(stats["rows"], 1):

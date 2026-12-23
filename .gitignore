@@ -8,3 +8,7 @@ runs/
 .pytest_cache/
 .ruff_cache/
 .DS_Store
+build/
+dist/
+*.egg-info/
+*.whl

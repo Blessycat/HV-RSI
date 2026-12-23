@@ -1,1 +1,2 @@
-"""Single-node veRL adapter for the upstream RedRSI-RL controller."""
+"""HV-RSI, a self-contained optimization framework for veRL."""
+__version__ = "0.2.0"

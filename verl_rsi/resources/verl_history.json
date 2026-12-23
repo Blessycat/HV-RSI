@@ -1,0 +1,2875 @@
+{
+ "origin": "https://github.com/redai-studio/RedRSI-RL/blob/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e/memory/experience_bank.json",
+ "description": "Apache-2.0, filtered to veRL references with identifiable commits. Background only, not HV-RSI measurements.",
+ "records": [
+  {
+   "id": "verl_3dd97a0e1b",
+   "kind": "pr",
+   "title": "[rollout, vllm] fix: do not pass data_parallel_start_rank to the DP leader (vLLM >= 0.28 hybrid-LB) (#8234)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/3dd97a0e1b",
+   "tags": [
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_0bd668c1aa",
+   "kind": "pr",
+   "title": "[megatron] fix: onload the offloaded optimizer before load_checkpoint (resume with optimizer_cpu_offload) (#8235)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/0bd668c1aa",
+   "tags": [
+    "checkpoint",
+    "megatron",
+    "offload"
+   ]
+  },
+  {
+   "id": "verl_4f8f090af3",
+   "kind": "pr",
+   "title": "[megatron, doc] fix: keep bridge layer specs and the causal mask under QAT (#8361)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/4f8f090af3",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_f78fd053e1",
+   "kind": "pr",
+   "title": "[vllm, sglang, model] chore: upgrade vllm==0.32.0 and transformers==5.16.1 (#8390)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f78fd053e1",
+   "tags": [
+    "sglang",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_6f3f449e11",
+   "kind": "pr",
+   "title": "[veomni] fix: support the trainer-side rollout weight quantizer in the VeOmni engine (#8369)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6f3f449e11",
+   "tags": [
+    "ppo",
+    "quant",
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_b65da71c17",
+   "kind": "pr",
+   "title": "[veomni] feat: honor optim.override_optimizer_config (fused AdamW under FSDP2 CPU offload) and make checkpoint ingestion configurable (#8370)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b65da71c17",
+   "tags": [
+    "checkpoint",
+    "fused",
+    "offload"
+   ]
+  },
+  {
+   "id": "verl_6d04f398f1",
+   "kind": "pr",
+   "title": "[rollout, hardware, recipe] fix: run the DeepSeek-V4 VeOmni recipe on AMD ROCm out of the box (#8371)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6d04f398f1",
+   "tags": [
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_081c76bba2",
+   "kind": "pr",
+   "title": "[rollout, vllm] fix: release the submission-gate barrier when a request lands in the engine, not on its first token (#8397)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/081c76bba2",
+   "tags": [
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_2ab3529203",
+   "kind": "pr",
+   "title": "[hardware, recipe] feat: Qwen3.5 (incl. 35B-A3B MoE) GRPO recipe for TPU v7x, plus context parallelism and QKV fusion configs (#8382)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/2ab3529203",
+   "tags": [
+    "grpo",
+    "moe"
+   ]
+  },
+  {
+   "id": "verl_59f9a42c74",
+   "kind": "pr",
+   "title": "[trainer] fix: preserve the token axis when packing position IDs (#8413)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/59f9a42c74",
+   "tags": [
+    "packing"
+   ]
+  },
+  {
+   "id": "verl_a08ea02a78",
+   "kind": "pr",
+   "title": "[fsdp, vllm] fix: stabilize FSDP-Turbo training and fix the transposition of fused moe weights to support deepseek-v4-flash training on NPU (#8251)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/a08ea02a78",
+   "tags": [
+    "fused",
+    "moe",
+    "ppo",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_321e4e450f",
+   "kind": "pr",
+   "title": "[hardware, docs] feat: add multi-stage Intel GPU (XPU) Docker image for vLLM 0.32.0 (#8401)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/321e4e450f",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_8df5baeed0",
+   "kind": "pr",
+   "title": "[doc] fix: use Huawei Ascend in README hardware support (#8296)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/8df5baeed0",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_6dcc6e4d10",
+   "kind": "pr",
+   "title": "[hardware, megatron, doc] feat: upgrade Ascend 950 to Megatron-Core 0.18 and add MXFP8 GRPO example (#8404)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6dcc6e4d10",
+   "tags": [
+    "fp8",
+    "grpo",
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_fc726e33ce",
+   "kind": "pr",
+   "title": "[vllm, rollout] fix: reset uncalibrated KV cache scales after a quantized refit (#8483)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/fc726e33ce",
+   "tags": [
+    "quant",
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_0938fcb319",
+   "kind": "pr",
+   "title": "[doc] feat: add H20 results with an FP8 KV cache to the FP8 guide (#8484)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/0938fcb319",
+   "tags": [
+    "fp8"
+   ]
+  },
+  {
+   "id": "verl_6879e1ab07",
+   "kind": "pr",
+   "title": "[megatron, vllm, env] feat: add native NVFP4 training and rollout with live refit (#7971)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6879e1ab07",
+   "tags": [
+    "megatron",
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_06a3a494da",
+   "kind": "pr",
+   "title": "[megatron] feat: add TileLang FP8 and FP4 QAT kernels (#8498)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/06a3a494da",
+   "tags": [
+    "fp8",
+    "kernel",
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_e2ace870eb",
+   "kind": "pr",
+   "title": "[megatron, rollout, perf] feat: add grouped TileLang quantization for QAT and export (#8500)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/e2ace870eb",
+   "tags": [
+    "megatron",
+    "quant",
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_cd04d68d6e",
+   "kind": "pr",
+   "title": "[BREAKING][megatron, vllm] feat: per-token activations for NVFP4 QAT (#8494)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/cd04d68d6e",
+   "tags": [
+    "megatron",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_27b43eba2b",
+   "kind": "pr",
+   "title": "[misc] fix: vllm gpu executor issue when world_size is 1 and typo in doc (#9)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/27b43eba2b",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_4a3b49dfa5",
+   "kind": "pr",
+   "title": "[misc] feat: add gemma example for small scale debug and fix gradient checkpoint in critic (#27)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/4a3b49dfa5",
+   "tags": [
+    "checkpoint"
+   ]
+  },
+  {
+   "id": "verl_b4a3d6b9c5",
+   "kind": "pr",
+   "title": "[tokenizer] feat: support tokenizers whose pad_token_id is none (#36)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b4a3d6b9c5",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_c592a8be4c",
+   "kind": "pr",
+   "title": "[rollout] feat: support vLLM v0.6.3 and fix hf rollout import issue (#33)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/c592a8be4c",
+   "tags": [
+    "ppo",
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_50ac7252f9",
+   "kind": "pr",
+   "title": "[distro] feat: add docker support (#41)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/50ac7252f9",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_11139bea55",
+   "kind": "pr",
+   "title": "[algorithm] docs: add steps to reproduce PPO algorithm results (#54)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/11139bea55",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_f53597729e",
+   "kind": "pr",
+   "title": "[BREAKING][refact]: move actor/critic/hybrid_engine/reward_model/rollout/workers out of ppo directory for reuse (#52)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f53597729e",
+   "tags": [
+    "ppo",
+    "reward",
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_cf01808936",
+   "kind": "pr",
+   "title": "[ppo] chore: remove unused flash_attn dependency, and add docs for GSM8k reward (#55)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/cf01808936",
+   "tags": [
+    "ppo",
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_86fa600870",
+   "kind": "pr",
+   "title": "[install] chore: add pyproject.toml. make vllm default dependency (#63)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/86fa600870",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_30ef2f7ad7",
+   "kind": "pr",
+   "title": "Update reward_function.rst (#67)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/30ef2f7ad7",
+   "tags": [
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_2856be47d3",
+   "kind": "pr",
+   "title": "Support Mlflow, allow forward to have different batch size, compute more metrics (#74)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/2856be47d3",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_2997e5dee8",
+   "kind": "pr",
+   "title": "[rollout] feat: support best-of-n generation in vLLM (#80)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/2997e5dee8",
+   "tags": [
+    "ppo",
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_7fa5b91080",
+   "kind": "pr",
+   "title": "[docker] megatron: add TE to ngc dockerfile (#88)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/7fa5b91080",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_e88cf81ae8",
+   "kind": "pr",
+   "title": "[megatron] docs: clean up unused code, update megatron backend docs and installation docs (#89)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/e88cf81ae8",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_569210e06c",
+   "kind": "pr",
+   "title": "[misc] feat: spport rmpad/data-packing in FSDP with transformers (#91)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/569210e06c",
+   "tags": [
+    "packing",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_a0e8ed2c7f",
+   "kind": "pr",
+   "title": "[misc] fix reward model issue with TokenClassification model and support running particular steps instead of epochs (#99)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/a0e8ed2c7f",
+   "tags": [
+    "ppo",
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_1facb9d2fb",
+   "kind": "pr",
+   "title": "[misc] feat: support different flash_attn versions with variable num returns (#100)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/1facb9d2fb",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_e230de86af",
+   "kind": "pr",
+   "title": "Fix loss value for gradient accumulation > 1 (#102)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/e230de86af",
+   "tags": [
+    "loss"
+   ]
+  },
+  {
+   "id": "verl_594d80adff",
+   "kind": "pr",
+   "title": "[ci] fix: change VLLM_ATTENTION_BACKEND to XFORMERS to avoid illegal memory access (#113)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/594d80adff",
+   "tags": [
+    "memory",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_e8eb9e4eca",
+   "kind": "pr",
+   "title": "[misc][Long Context] feat: support ulysses for long context training (#109)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/e8eb9e4eca",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_5a94e14dfd",
+   "kind": "pr",
+   "title": "[perf] fix: set use_reentrant=False when enable gradient checkpointing (#114)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/5a94e14dfd",
+   "tags": [
+    "checkpoint"
+   ]
+  },
+  {
+   "id": "verl_41f645db70",
+   "kind": "pr",
+   "title": "[misc] feat: support mfu calculation (#117)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/41f645db70",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_54051c85cb",
+   "kind": "pr",
+   "title": "[perf] feat: Support dynamic batch size (#118)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/54051c85cb",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_cd52d8b359",
+   "kind": "pr",
+   "title": "[algo] feat: support GRPO algorithm (#124)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/cd52d8b359",
+   "tags": [
+    "grpo",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_884a727312",
+   "kind": "pr",
+   "title": "[perf] feat: support meta device init and parallel load for fsdp  (#123)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/884a727312",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_1984094545",
+   "kind": "pr",
+   "title": "support using iteration to control the sft",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/1984094545",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_2f1be79080",
+   "kind": "pr",
+   "title": "Revert \"support using iteration to control the sft\"",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/2f1be79080",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_fefca4172d",
+   "kind": "pr",
+   "title": "[perf] feat: support ref/rm offload (#121)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/fefca4172d",
+   "tags": [
+    "offload",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_e974fb19d2",
+   "kind": "pr",
+   "title": "[ppo] refactor: refactor old_log_prob into a separate function (#129)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/e974fb19d2",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_22e93114e3",
+   "kind": "pr",
+   "title": "[readme] docs: add links for GRPO",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/22e93114e3",
+   "tags": [
+    "grpo"
+   ]
+  },
+  {
+   "id": "verl_6d96fda3d4",
+   "kind": "pr",
+   "title": "[SFT] feat: Add LoRA support for SFT (#127)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6d96fda3d4",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_c99df03fc4",
+   "kind": "pr",
+   "title": "[VLLM] Set max_num_batched_tokens for vllm rollout (#140)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/c99df03fc4",
+   "tags": [
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_077173f246",
+   "kind": "pr",
+   "title": "[SFT] Support context parallelism for SFT (#132)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/077173f246",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_695bdbb030",
+   "kind": "pr",
+   "title": "[misc] fix: gradient accumulation in seq balance and modify default vllm log level (#141)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/695bdbb030",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_dd4187795d",
+   "kind": "pr",
+   "title": "[Liger-kernel] Add an option to use `_apply_liger_kernel_to_instance()` to load model (#133)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/dd4187795d",
+   "tags": [
+    "kernel"
+   ]
+  },
+  {
+   "id": "verl_679798cd12",
+   "kind": "pr",
+   "title": "fix bug：fix checkpoint save with existing dirs (#174)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/679798cd12",
+   "tags": [
+    "checkpoint"
+   ]
+  },
+  {
+   "id": "verl_25fc194a5a",
+   "kind": "pr",
+   "title": "[feat, SFT] Support LigerKernel for SFT (#173)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/25fc194a5a",
+   "tags": [
+    "kernel",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_a65c9157bc",
+   "kind": "pr",
+   "title": "[misc] fix: grpo kl loss should be add when do minimization (#179)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/a65c9157bc",
+   "tags": [
+    "grpo",
+    "kl",
+    "loss"
+   ]
+  },
+  {
+   "id": "verl_818e4de2fb",
+   "kind": "pr",
+   "title": "megatron: fix config error and add compute log prob interface (#186)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/818e4de2fb",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_3fe77fa75b",
+   "kind": "pr",
+   "title": "docs: Add LigerKernel performance tuning documentation (#178)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/3fe77fa75b",
+   "tags": [
+    "kernel"
+   ]
+  },
+  {
+   "id": "verl_ac9d24678b",
+   "kind": "pr",
+   "title": "[misc] refactor: refactor config, add grpo ci (#204)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/ac9d24678b",
+   "tags": [
+    "grpo"
+   ]
+  },
+  {
+   "id": "verl_89ba48e7e7",
+   "kind": "pr",
+   "title": "[CI] feat: make the digit completion ci use fsdp's ppo_config (#206)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/89ba48e7e7",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_6872dbefd5",
+   "kind": "pr",
+   "title": "[misc] fix: load and offload in compute log prob (#208)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6872dbefd5",
+   "tags": [
+    "offload"
+   ]
+  },
+  {
+   "id": "verl_ced8ecbf39",
+   "kind": "pr",
+   "title": "example: switch the default model ckpt for Megatron, add wandb logs  (#210)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/ced8ecbf39",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_3140cc2f9f",
+   "kind": "pr",
+   "title": "[rollout]: fix incorrect response_attention_mask in vLLM rollout (#213)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/3140cc2f9f",
+   "tags": [
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_958a326741",
+   "kind": "pr",
+   "title": "[TRACKING] feat: Integrate SwanLab for experiment tracking with online/offline mode and local dashboard support (#218)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/958a326741",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_4b516249a3",
+   "kind": "pr",
+   "title": "Memory efficiency improvement to logprobs_from_logits_v2 (#220)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/4b516249a3",
+   "tags": [
+    "memory"
+   ]
+  },
+  {
+   "id": "verl_5a400bf25a",
+   "kind": "pr",
+   "title": "[ckpt] feat: integrate checkpoint resume in RL ray trainer (#222)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/5a400bf25a",
+   "tags": [
+    "checkpoint"
+   ]
+  },
+  {
+   "id": "verl_5a66ed2649",
+   "kind": "pr",
+   "title": "Add stronger reward verification sandbox (#233)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/5a66ed2649",
+   "tags": [
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_769b8d042e",
+   "kind": "pr",
+   "title": "Feature/add remax support (#234)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/769b8d042e",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_f8b4d0857f",
+   "kind": "pr",
+   "title": "[testing][rollout] feat: support integration of vllm>=0.7.0 (spmd-version) (#209)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f8b4d0857f",
+   "tags": [
+    "ppo",
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_1703c34176",
+   "kind": "pr",
+   "title": "Add model merger to save checkpoints in the format of .safetensor and push them to the huggingface (#262)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/1703c34176",
+   "tags": [
+    "checkpoint"
+   ]
+  },
+  {
+   "id": "verl_e47718f6d5",
+   "kind": "pr",
+   "title": "[doc] Give an additional instruction in building nightly vLLM (#282)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/e47718f6d5",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_0c32cf784e",
+   "kind": "pr",
+   "title": "distro: make liger-kernel optional. do not rely on requirement.txt during setup (#286)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/0c32cf784e",
+   "tags": [
+    "kernel"
+   ]
+  },
+  {
+   "id": "verl_f0e5bdf011",
+   "kind": "pr",
+   "title": "Enhancement: Support for `extra_info` in Reward Calculation (#266)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f0e5bdf011",
+   "tags": [
+    "ppo",
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_9db52329f6",
+   "kind": "pr",
+   "title": "[misc] feat: support offload parameter and optimizer during rollout (#284)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/9db52329f6",
+   "tags": [
+    "offload",
+    "ppo",
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_cf54dd1789",
+   "kind": "pr",
+   "title": "fix: fix offload/load optimizer impl (#299)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/cf54dd1789",
+   "tags": [
+    "offload"
+   ]
+  },
+  {
+   "id": "verl_35c8daee71",
+   "kind": "pr",
+   "title": "fix vllm 0.7 documentation link in readme (#317)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/35c8daee71",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_9448762515",
+   "kind": "pr",
+   "title": "[megatron] feat: support qwen2 megatron backend (#261)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/9448762515",
+   "tags": [
+    "megatron",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_0a1b16f800",
+   "kind": "pr",
+   "title": "distro: bump up version to v0.2.0.dev, limit vllm version (#327)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/0a1b16f800",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_0268917a95",
+   "kind": "pr",
+   "title": "[misc] Add Ray Serve to requirements to support multi-node training (#318)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/0268917a95",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_76352ae948",
+   "kind": "pr",
+   "title": "docs: add faq for vllm illegal memory access (#333)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/76352ae948",
+   "tags": [
+    "memory",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_7a128c1cd8",
+   "kind": "pr",
+   "title": "feat: tracking support vemlp (#339)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/7a128c1cd8",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_d36422be5c",
+   "kind": "pr",
+   "title": "feat: add support for ulysses sequence parallel for transformers >= 0.48 (#357)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/d36422be5c",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_656accb0d5",
+   "kind": "pr",
+   "title": "rollout: Fix navive_rollout class names. (#361)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/656accb0d5",
+   "tags": [
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_bbda2e5735",
+   "kind": "pr",
+   "title": "[ppo] fix: fix minibatch size when n > 1 for megatron worker (#370)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/bbda2e5735",
+   "tags": [
+    "megatron",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_b4c13ce6f0",
+   "kind": "pr",
+   "title": "[fix] Passing ppo_epochs to dp_actor.py (#346)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b4c13ce6f0",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_efd0061a0a",
+   "kind": "pr",
+   "title": "[misc] add assertion for normalized ppo mini_batch_size and ppo micro… (#382)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/efd0061a0a",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_5964358525",
+   "kind": "pr",
+   "title": "[ci] fix: fix qwen0.5b megatron ci (#396)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/5964358525",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_96d98ccb2a",
+   "kind": "pr",
+   "title": "[ckpt] replace DataLoader with StatefulDataLoader to support resume training for SequentialSampler  (#389)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/96d98ccb2a",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_82b38e25c7",
+   "kind": "pr",
+   "title": "[feat] tracking support tensorboard (#408)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/82b38e25c7",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_cef4c2dea5",
+   "kind": "pr",
+   "title": "Update vLLM>=0.7 doc (#432)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/cef4c2dea5",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_128781cf04",
+   "kind": "pr",
+   "title": "vllm: fix issue #438 (#440)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/128781cf04",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_b677a61e22",
+   "kind": "pr",
+   "title": "rollout: FIRE sampling added. (#58)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b677a61e22",
+   "tags": [
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_85768a5c91",
+   "kind": "pr",
+   "title": "fire rollout: fix main_generation config and failed tests (#443)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/85768a5c91",
+   "tags": [
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_0cfd548c55",
+   "kind": "pr",
+   "title": "megatron：Update megatron-lm to `core_r0.11.0` (#392)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/0cfd548c55",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_b46f55ecc9",
+   "kind": "pr",
+   "title": "[feat] Initial support for VLMs, add Qwen2.5VL GRPO example (#386)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b46f55ecc9",
+   "tags": [
+    "grpo",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_27d7281209",
+   "kind": "pr",
+   "title": "[fix] separate prompt and response in reward manager (#459)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/27d7281209",
+   "tags": [
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_6d7d370728",
+   "kind": "pr",
+   "title": "[feat] support mfu calculation for megatron_workers (#475)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6d7d370728",
+   "tags": [
+    "megatron",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_7a5e9496bd",
+   "kind": "pr",
+   "title": "support speed up downloading model from modelscope (#463)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/7a5e9496bd",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_25e1a982a9",
+   "kind": "pr",
+   "title": "[fix] support for extra_info in prime mode (#476)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/25e1a982a9",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_4a291fa760",
+   "kind": "pr",
+   "title": "[Hardware] Support AMD (Rocm kernel) (#360)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/4a291fa760",
+   "tags": [
+    "kernel",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_35555d8ae9",
+   "kind": "pr",
+   "title": "Verl's megatron core_r0.11.0 backend successfully tested with 3D parallelism with multiple bug fixed (#495)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/35555d8ae9",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_13a87c765d",
+   "kind": "pr",
+   "title": "feat: support loading reward function from an external file (#452)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/13a87c765d",
+   "tags": [
+    "ppo",
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_f8acd9017b",
+   "kind": "pr",
+   "title": "fix `_build_model_optimizer` when role is rollout, whose `optim_config` is None (#322)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f8acd9017b",
+   "tags": [
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_872022d060",
+   "kind": "pr",
+   "title": "[perf] fix: correct meta weight init error to support hsdp (#508)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/872022d060",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_be2c7058a3",
+   "kind": "pr",
+   "title": "[misc] feat: support vllm>0.7 world size 1 generation (#520)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/be2c7058a3",
+   "tags": [
+    "ppo",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_1d12fe316d",
+   "kind": "pr",
+   "title": "[doc] update megatron core_r0.11.0 documentation (#562)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/1d12fe316d",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_d4a00ef0b7",
+   "kind": "pr",
+   "title": "Add Math-Verify Support (#545)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/d4a00ef0b7",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_6680185ced",
+   "kind": "pr",
+   "title": "refactor: remove custom vllm weight loader and use model.load_weights directly (#543)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6680185ced",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_39b008d283",
+   "kind": "pr",
+   "title": "[misc] add assertion for normalized ppo_mini_batch_size (#552)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/39b008d283",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_d5de9f4ce8",
+   "kind": "pr",
+   "title": "[rollout] feat: support sampling in validation stage (#553)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/d5de9f4ce8",
+   "tags": [
+    "ppo",
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_f7e183e4de",
+   "kind": "pr",
+   "title": "fix: remove redundant broadcast in fsdp vllm postprocess (#577)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f7e183e4de",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_c34206925e",
+   "kind": "pr",
+   "title": "Support for GRPO with Megatron backend (#592)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/c34206925e",
+   "tags": [
+    "grpo",
+    "megatron",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_6133ae9292",
+   "kind": "pr",
+   "title": "misc: separate metric utils from ppo trainer (#599)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6133ae9292",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_cb943be5aa",
+   "kind": "pr",
+   "title": "[misc] fix: validation batch repeat before feed into rollout (#614)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/cb943be5aa",
+   "tags": [
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_333e6d624a",
+   "kind": "pr",
+   "title": "[rollout] feat: add SGLang as rollout engine to verl (#490)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/333e6d624a",
+   "tags": [
+    "rollout",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_ffd50a4966",
+   "kind": "pr",
+   "title": "[doc] update DAPO (#640)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/ffd50a4966",
+   "tags": [
+    "dapo"
+   ]
+  },
+  {
+   "id": "verl_0342042e8e",
+   "kind": "pr",
+   "title": "docs: add vllm 0.8 page (#694)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/0342042e8e",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_612823ae19",
+   "kind": "pr",
+   "title": "[Bug Fix] Fix SGLang rollout error under multi node (#652)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/612823ae19",
+   "tags": [
+    "rollout",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_3f6d45d95b",
+   "kind": "pr",
+   "title": "fix: support transformers==4.50.0 (#704)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/3f6d45d95b",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_c523a3149a",
+   "kind": "pr",
+   "title": "Fix checkpoint loading in fsdp_checkpoint_manager.py and ray_trainer.py (#712)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/c523a3149a",
+   "tags": [
+    "checkpoint"
+   ]
+  },
+  {
+   "id": "verl_98a0208ca8",
+   "kind": "pr",
+   "title": "Add GRPO CI to FSDP and Megatron simple e2e.  (#711)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/98a0208ca8",
+   "tags": [
+    "grpo",
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_5d0a7eaf6d",
+   "kind": "pr",
+   "title": "[feat] Megatron checkpoint support for current Llama and Qwen models (#687)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/5d0a7eaf6d",
+   "tags": [
+    "checkpoint",
+    "megatron",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_db1d3251c5",
+   "kind": "pr",
+   "title": "[feat] support a basic utility of VLM RLHF with sglang (#714)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/db1d3251c5",
+   "tags": [
+    "ppo",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_36c10bff78",
+   "kind": "pr",
+   "title": "Add tqdm progress bar to RayPPOTrainer to visualize training progress (#615)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/36c10bff78",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_fa1836051e",
+   "kind": "pr",
+   "title": "[docs] Update the doc for vllm >= 0.8 (#755)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/fa1836051e",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_6199b8c2d8",
+   "kind": "pr",
+   "title": "docs: fix sglang installation rendering (#762)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6199b8c2d8",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_deae7253f8",
+   "kind": "pr",
+   "title": "chore(deps): bump sglang[all] from 0.4.3.post3 to 0.4.4 (#646)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/deae7253f8",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_29701564d6",
+   "kind": "pr",
+   "title": "docs: support AMD (Rocm Kernel) - Merge upstream changes and update AMD tutorial (#741)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/29701564d6",
+   "tags": [
+    "kernel",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_7f10e57556",
+   "kind": "pr",
+   "title": "[Bug fix] change max_model_len to be configurable in vllm_rollout_spmd (#677)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/7f10e57556",
+   "tags": [
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_aab01764af",
+   "kind": "pr",
+   "title": "In the GRPO example scripts, modify the `entropy_coeff` to 0 to ensure consistency with the GRPO paper. (#781)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/aab01764af",
+   "tags": [
+    "grpo"
+   ]
+  },
+  {
+   "id": "verl_1b8b0e83b8",
+   "kind": "pr",
+   "title": "doc: upgrade to vllm 0.8.2 (#769)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/1b8b0e83b8",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_52e80fc143",
+   "kind": "pr",
+   "title": "Fix padding length for sglang rollout in veRL (#773)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/52e80fc143",
+   "tags": [
+    "rollout",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_50cba4aab9",
+   "kind": "pr",
+   "title": "docs: update checkpoint doc (#800)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/50cba4aab9",
+   "tags": [
+    "checkpoint"
+   ]
+  },
+  {
+   "id": "verl_f3913d0014",
+   "kind": "pr",
+   "title": "[megatron] fix: remove redundant return value for hf_config (#722)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f3913d0014",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_ccab83654c",
+   "kind": "pr",
+   "title": "Megatron checkpoint default not save hf_models, and provide model merge tool. (#780)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/ccab83654c",
+   "tags": [
+    "checkpoint",
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_5138a22c66",
+   "kind": "pr",
+   "title": "[sglang] fix: add memory saver support to sglang rollout to avoid OOMs (#756)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/5138a22c66",
+   "tags": [
+    "memory",
+    "ppo",
+    "rollout",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_7646e08fca",
+   "kind": "pr",
+   "title": "[example] rollout: add vllm 0.8.2 mutli nodes generation bash (#838)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/7646e08fca",
+   "tags": [
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_77babf1956",
+   "kind": "pr",
+   "title": "[BREAKING] feat: support custom datasets for SFT trainer (#832)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/77babf1956",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_072fc9feed",
+   "kind": "pr",
+   "title": "feat: support no reference model; fix KL issues (#644)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/072fc9feed",
+   "tags": [
+    "kl",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_437e96bc02",
+   "kind": "pr",
+   "title": "[sglang] doc: Update the SGLang installation instructions to the latest version. (#867)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/437e96bc02",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_6272b8ce1d",
+   "kind": "pr",
+   "title": "Implement Dual-Clip PPO Algorithm (#784)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6272b8ce1d",
+   "tags": [
+    "clip",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_233c11c173",
+   "kind": "pr",
+   "title": "[recipe] r1: support R1 Benchmark Evaluation (#777)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/233c11c173",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_7895c1f472",
+   "kind": "pr",
+   "title": "docs: add megatron grpo qwen2 training logs (#881)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/7895c1f472",
+   "tags": [
+    "grpo",
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_b6dc157202",
+   "kind": "pr",
+   "title": "fix: the error is not raised when using both megatron and hf inference (#885)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b6dc157202",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_1a7e53d076",
+   "kind": "pr",
+   "title": "test: update vllm_spmd test for > 0.7.3 (#861)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/1a7e53d076",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_3a27a98647",
+   "kind": "pr",
+   "title": "[recipe] feat: integrate DAPO and provide reproduction script (#623)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/3a27a98647",
+   "tags": [
+    "dapo"
+   ]
+  },
+  {
+   "id": "verl_fb0394143f",
+   "kind": "pr",
+   "title": "feat: Add multi-turn SFT support (#195)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/fb0394143f",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_30259d2c0b",
+   "kind": "pr",
+   "title": "Feat: support REINFORCE++-baseline and add script for REINFORCE++ (#908)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/30259d2c0b",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_cc6dd901f7",
+   "kind": "pr",
+   "title": "docker: add verl-sglang dockerfile (#930)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/cc6dd901f7",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_de46048420",
+   "kind": "pr",
+   "title": "[vllm] fix: skip vllm initialization with weight loading (#922)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/de46048420",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_7fc8330d99",
+   "kind": "pr",
+   "title": "[sglang] feat: SGLang rollout multinode support (#915)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/7fc8330d99",
+   "tags": [
+    "ppo",
+    "rollout",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_4d722b1768",
+   "kind": "pr",
+   "title": "fix: seq-mean-token-sum loss (#931)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/4d722b1768",
+   "tags": [
+    "loss"
+   ]
+  },
+  {
+   "id": "verl_7471e015d2",
+   "kind": "pr",
+   "title": "docs: add triton compile err to faq (#809)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/7471e015d2",
+   "tags": [
+    "triton"
+   ]
+  },
+  {
+   "id": "verl_7753d37d71",
+   "kind": "pr",
+   "title": "[sglang] ci: upgrade to sglang 0.4.4.post4 (#941)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/7753d37d71",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_d2c60642e7",
+   "kind": "pr",
+   "title": "[log] fix: validation metrics of reward and maj voting (#927)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/d2c60642e7",
+   "tags": [
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_f8d19735c5",
+   "kind": "pr",
+   "title": "[vllm] feat: enable FSDP and vLLM 0.8.2 to support DPSK v3 training. (#923)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f8d19735c5",
+   "tags": [
+    "ppo",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_6efa0181fa",
+   "kind": "pr",
+   "title": "[sglang] feat: enhence sglang_rollout to handle image input (#824)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6efa0181fa",
+   "tags": [
+    "rollout",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_82cbc43dc7",
+   "kind": "pr",
+   "title": "feat: Batch Rewards (#871)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/82cbc43dc7",
+   "tags": [
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_d13434fd7b",
+   "kind": "pr",
+   "title": "[megatron] feat: add gradient checkpointing in megatron backend (#944)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/d13434fd7b",
+   "tags": [
+    "checkpoint",
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_f20f552873",
+   "kind": "pr",
+   "title": "fix: support non-DTensor when converting fsdp checkpoints to hf model (#925)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f20f552873",
+   "tags": [
+    "checkpoint",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_8400beb87c",
+   "kind": "pr",
+   "title": "[merger] fix: move megatron import into megatron related branch (#958)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/8400beb87c",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_713e99e6a1",
+   "kind": "pr",
+   "title": "fix: DAPO wandb link (#978)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/713e99e6a1",
+   "tags": [
+    "dapo"
+   ]
+  },
+  {
+   "id": "verl_1a42f14da0",
+   "kind": "pr",
+   "title": "fix: reward_fn_key for PRIME (#975)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/1a42f14da0",
+   "tags": [
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_88db554073",
+   "kind": "pr",
+   "title": "fix: wrong pg_clipfrac_lower (#972)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/88db554073",
+   "tags": [
+    "clip"
+   ]
+  },
+  {
+   "id": "verl_fefe951f2a",
+   "kind": "pr",
+   "title": "Add support to HSDP model merging. (#971)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/fefe951f2a",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_1ee730163f",
+   "kind": "pr",
+   "title": "fix: add seed to vllm spmd 0.8.3 (#912)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/1ee730163f",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_550bbbbffe",
+   "kind": "pr",
+   "title": "[vllm] fix oom when vllm wakeup (vllm >=0.8.3) (#987)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/550bbbbffe",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_aa58617c69",
+   "kind": "pr",
+   "title": "[sglang] docs: add quickstart doc to use sglang in verl (#1001)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/aa58617c69",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_c62e7ac7bc",
+   "kind": "pr",
+   "title": "[tuning] docs: add more case for grpo train (#983)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/c62e7ac7bc",
+   "tags": [
+    "grpo"
+   ]
+  },
+  {
+   "id": "verl_3fbb1ad7ed",
+   "kind": "pr",
+   "title": "[sglang] docs: fix README index (#1016)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/3fbb1ad7ed",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_c9e3c57cf8",
+   "kind": "pr",
+   "title": "[megatron] feat: optimize entropy loss (#1007)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/c9e3c57cf8",
+   "tags": [
+    "loss",
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_3256142434",
+   "kind": "pr",
+   "title": "[Breaking] dataset: support customized datasets for RayPPOTrainer (#924)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/3256142434",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_a9bf431075",
+   "kind": "pr",
+   "title": "[recipe] fix: loss_agg_mode for dapo early (#1018)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/a9bf431075",
+   "tags": [
+    "dapo",
+    "loss"
+   ]
+  },
+  {
+   "id": "verl_dc1714a428",
+   "kind": "pr",
+   "title": "docs: update sglang_worker authors (#1038)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/dc1714a428",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_9830b17ba2",
+   "kind": "pr",
+   "title": "fix checkpoint rng_states confliction (#1046)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/9830b17ba2",
+   "tags": [
+    "checkpoint"
+   ]
+  },
+  {
+   "id": "verl_6dd5e39a11",
+   "kind": "pr",
+   "title": "fix: Megatron_workers batch_size config is not processed correctly (#1029)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6dd5e39a11",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_d4cae44726",
+   "kind": "pr",
+   "title": "[mcore] option to use dist checkpoint (#1030)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/d4cae44726",
+   "tags": [
+    "checkpoint"
+   ]
+  },
+  {
+   "id": "verl_c4b5f097af",
+   "kind": "pr",
+   "title": "docs: update sglang_worker author list and image (#1045)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/c4b5f097af",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_d9df9bbb5f",
+   "kind": "pr",
+   "title": "Fix megatron default config (#1053)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/d9df9bbb5f",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_f976b1853d",
+   "kind": "pr",
+   "title": "Update vllm 0.8.2 with megatron 0.11.0 (#1054)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f976b1853d",
+   "tags": [
+    "megatron",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_68958ef877",
+   "kind": "pr",
+   "title": "[feat] vllm: add rollout config swap_space for vllm_rollout (#960)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/68958ef877",
+   "tags": [
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_4ec9974735",
+   "kind": "pr",
+   "title": "CI: add vlm CI for sglang rollout (#1088)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/4ec9974735",
+   "tags": [
+    "rollout",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_588404196b",
+   "kind": "pr",
+   "title": "doc: upgrade to vllm 0.8.3 (#1081)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/588404196b",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_635997a5ec",
+   "kind": "pr",
+   "title": "[misc] add dummy load for sglang (#1068)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/635997a5ec",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_3e3d9372a5",
+   "kind": "pr",
+   "title": "fix: missed loss_agg_mode in dp_actor (#945)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/3e3d9372a5",
+   "tags": [
+    "loss"
+   ]
+  },
+  {
+   "id": "verl_f04a6dbdb7",
+   "kind": "pr",
+   "title": "fix: loading HF model in rank0 for mcore megatron model (#998)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f04a6dbdb7",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_25b0f2262f",
+   "kind": "pr",
+   "title": "Move entropy to comput log probs to reduce peak memory when calculating entropy. (#1100)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/25b0f2262f",
+   "tags": [
+    "memory"
+   ]
+  },
+  {
+   "id": "verl_ba988bbeb5",
+   "kind": "pr",
+   "title": "[dapo] fix: fix timer for dapo (#1075)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/ba988bbeb5",
+   "tags": [
+    "dapo"
+   ]
+  },
+  {
+   "id": "verl_0bdf7f4698",
+   "kind": "pr",
+   "title": "[misc] qwen moe patch for not find 'load_weights' func (#1137)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/0bdf7f4698",
+   "tags": [
+    "moe"
+   ]
+  },
+  {
+   "id": "verl_ec59b8788c",
+   "kind": "pr",
+   "title": "[misc] add sglang support for hdfs file load (#1060)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/ec59b8788c",
+   "tags": [
+    "ppo",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_c98fb3197b",
+   "kind": "pr",
+   "title": "Doc: add a environment to fix that the memory capacity is unbalanced (#1105)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/c98fb3197b",
+   "tags": [
+    "memory"
+   ]
+  },
+  {
+   "id": "verl_6effd52e16",
+   "kind": "pr",
+   "title": "Update test_dapo_7b.sh to remove extra line (#1155)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6effd52e16",
+   "tags": [
+    "dapo"
+   ]
+  },
+  {
+   "id": "verl_0fd56b2080",
+   "kind": "pr",
+   "title": "docs: add ReTool (#1154)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/0fd56b2080",
+   "tags": [
+    "retool"
+   ]
+  },
+  {
+   "id": "verl_b39c0214c8",
+   "kind": "pr",
+   "title": "Fix ImportError in is_megatron_core_available() and is_vllm_available() Functions (#1131)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b39c0214c8",
+   "tags": [
+    "megatron",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_4fa7ed6c0d",
+   "kind": "pr",
+   "title": "[mcore] qwen2moe support (#1139)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/4fa7ed6c0d",
+   "tags": [
+    "moe",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_1ab271e1b5",
+   "kind": "pr",
+   "title": "[megatron] fix optimizer config (#1104)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/1ab271e1b5",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_3c46da551d",
+   "kind": "pr",
+   "title": "[megatron] fix: avoid initialization of Megatron if not use (#1143)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/3c46da551d",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_28e45cbde2",
+   "kind": "pr",
+   "title": "[Config] fix: disable XFORMERS by default since we immgrated to newer vLLM versions (#1178)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/28e45cbde2",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_6d8f2f6ab9",
+   "kind": "pr",
+   "title": "[algo] feat: Add DrGRPO (#990)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6d8f2f6ab9",
+   "tags": [
+    "grpo"
+   ]
+  },
+  {
+   "id": "verl_5313d96f9b",
+   "kind": "pr",
+   "title": "[CI] fix: add additional pre-commit test before ppo trainer tests (#1175)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/5313d96f9b",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_b0e3f1361e",
+   "kind": "pr",
+   "title": "[AMD] docker: Support AMD (ROCMm Kernel) - Support SGLang (#1179)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b0e3f1361e",
+   "tags": [
+    "kernel",
+    "ppo",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_64672aef34",
+   "kind": "pr",
+   "title": "fix vllm version in setup.py (#1186)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/64672aef34",
+   "tags": [
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_74d9918568",
+   "kind": "pr",
+   "title": "fix: update assertion of ppo_mini_batch_size and ppo_micro_batch_size_per_gpu (#833)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/74d9918568",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_4081d8af1f",
+   "kind": "pr",
+   "title": "refactor example and test scripts to use megatron comm/comp overlap and checkpoint save (#1202)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/4081d8af1f",
+   "tags": [
+    "checkpoint",
+    "megatron",
+    "overlap"
+   ]
+  },
+  {
+   "id": "verl_6a9bef731c",
+   "kind": "pr",
+   "title": "[feat] trainer: compute reward during log_prob for ppo trainer (#1114)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6a9bef731c",
+   "tags": [
+    "ppo",
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_a5a77680b6",
+   "kind": "pr",
+   "title": "fix util reward_score/math_dapo.py notes. (#1185)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/a5a77680b6",
+   "tags": [
+    "dapo",
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_f95cc7bb54",
+   "kind": "pr",
+   "title": "docker: update Dockerfile.sglang (#1207)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f95cc7bb54",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_22f7e2c21c",
+   "kind": "pr",
+   "title": "[vllm] update moe patch for megatron and fsdp (#1200)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/22f7e2c21c",
+   "tags": [
+    "megatron",
+    "moe",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_a35c044627",
+   "kind": "pr",
+   "title": "Migrate to new image with FlashInfer 0.2.2 + vLLM 0.8.3 + SGLang 0.4.5 + MCore 0.12.0 + TE 2.2 + cuDNN 9.8.0 (#1237)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/a35c044627",
+   "tags": [
+    "sglang",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_d5a44dabe5",
+   "kind": "pr",
+   "title": "fix: validation top_p=0.7 for DAPO full (#1241)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/d5a44dabe5",
+   "tags": [
+    "dapo"
+   ]
+  },
+  {
+   "id": "verl_f315ac3b98",
+   "kind": "pr",
+   "title": "[misc] refactor moe bash (#1245)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/f315ac3b98",
+   "tags": [
+    "moe"
+   ]
+  },
+  {
+   "id": "verl_7341f52ca5",
+   "kind": "pr",
+   "title": "[logging] feat: Add Rollout and Validation dumps to file (#916)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/7341f52ca5",
+   "tags": [
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_c71b24d2e9",
+   "kind": "pr",
+   "title": "[SGLang] feat: upgrade to 0.4.5.post3 & fix ipv6 (#1203)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/c71b24d2e9",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_aacd3660fc",
+   "kind": "pr",
+   "title": "[rollout] feat: introduce vLLM AsyncLLM to support multi-turn rollout (#1138)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/aacd3660fc",
+   "tags": [
+    "async",
+    "ppo",
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_af15ae12f5",
+   "kind": "pr",
+   "title": "fix: Correct sampling params setting in sglang evaluation (#1181)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/af15ae12f5",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_281ed3a41a",
+   "kind": "pr",
+   "title": "[rollout] feat: support rollout.n > 1 in hf_rollout (#1199)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/281ed3a41a",
+   "tags": [
+    "ppo",
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_85a9b09d85",
+   "kind": "pr",
+   "title": "[profile] add profile for megatron train (#1146)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/85a9b09d85",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_cc8fca504d",
+   "kind": "pr",
+   "title": "[mcore] add offload param and opt function for magetron (#1162)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/cc8fca504d",
+   "tags": [
+    "offload"
+   ]
+  },
+  {
+   "id": "verl_afeac9a023",
+   "kind": "pr",
+   "title": "[misc] add offload and profile doc, add validate in profile (#1272)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/afeac9a023",
+   "tags": [
+    "offload"
+   ]
+  },
+  {
+   "id": "verl_cea529116f",
+   "kind": "pr",
+   "title": "feat: move AsyncLLM ChatCompletionScheduler to separate thread (#1274)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/cea529116f",
+   "tags": [
+    "async"
+   ]
+  },
+  {
+   "id": "verl_0fb0bedb7f",
+   "kind": "pr",
+   "title": "[profile] print cuda system memory and offload actor model after init (#1118)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/0fb0bedb7f",
+   "tags": [
+    "memory",
+    "offload"
+   ]
+  },
+  {
+   "id": "verl_b75c4e16d6",
+   "kind": "pr",
+   "title": "[logging] fix: typo of fsdp_checkpoint_manager saving optim path (#1276)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b75c4e16d6",
+   "tags": [
+    "checkpoint"
+   ]
+  },
+  {
+   "id": "verl_1971133d23",
+   "kind": "pr",
+   "title": "[doc] fix: fix 2 minor issues in installation and reward explanation (#1215)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/1971133d23",
+   "tags": [
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_93d2ed5ee8",
+   "kind": "pr",
+   "title": "fix: catch any error in math reward function (#1312)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/93d2ed5ee8",
+   "tags": [
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_7299763c06",
+   "kind": "pr",
+   "title": "[vllm] add moe patch for qwen3-moe (#1316)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/7299763c06",
+   "tags": [
+    "moe",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_0234d8e3ab",
+   "kind": "pr",
+   "title": "fix reward model and add CI test (#1252)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/0234d8e3ab",
+   "tags": [
+    "reward"
+   ]
+  },
+  {
+   "id": "verl_e0d035cd4a",
+   "kind": "pr",
+   "title": "[sglang] feat: Add SGLang async multi-turn rollout with tool support (#1037)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/e0d035cd4a",
+   "tags": [
+    "async",
+    "ppo",
+    "rollout",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_015db832dc",
+   "kind": "pr",
+   "title": "[fix] Remove grad_offload in rloo example script (#1323)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/015db832dc",
+   "tags": [
+    "offload"
+   ]
+  },
+  {
+   "id": "verl_1d66de22e9",
+   "kind": "pr",
+   "title": "[feat] add FusedWorker (#1278)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/1d66de22e9",
+   "tags": [
+    "fused"
+   ]
+  },
+  {
+   "id": "verl_ed498f9fa5",
+   "kind": "pr",
+   "title": "[recipe] feat: latest reproduction of DAPO (#1336)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/ed498f9fa5",
+   "tags": [
+    "dapo"
+   ]
+  },
+  {
+   "id": "verl_db84a40076",
+   "kind": "pr",
+   "title": "[fsdp] feat: support fsdp2 training and inference in fsdp_workers (#1026)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/db84a40076",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_78abf052e8",
+   "kind": "pr",
+   "title": "[ray] feat: Making decorator register available for async function (#1370)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/78abf052e8",
+   "tags": [
+    "async"
+   ]
+  },
+  {
+   "id": "verl_52437be1a6",
+   "kind": "pr",
+   "title": "[trainer] breaking: pass dataset as required args to SFTTrainer; also change ppo ray trainer to take custom datasets as inputs (#1282)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/52437be1a6",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_1e47e412a4",
+   "kind": "pr",
+   "title": "[rollout] misc: add demo chat completion scheduler described in ReTool paper (#1297)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/1e47e412a4",
+   "tags": [
+    "retool",
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_ec6843c604",
+   "kind": "pr",
+   "title": "[sglang] Upgrade sglang to 0.4.6.post1 & misc fixes (#1385)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/ec6843c604",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_ee8c34749d",
+   "kind": "pr",
+   "title": "[recipe] sppo: SPPO algorithm implementation (#1222)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/ee8c34749d",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_dd591e8588",
+   "kind": "pr",
+   "title": "docs: Fix readme ppo.rst (#1413)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/dd591e8588",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_d60499d170",
+   "kind": "pr",
+   "title": "[misc] add support for qwen3 model (dense/moe) (#1409)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/d60499d170",
+   "tags": [
+    "moe",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_78c8b2711e",
+   "kind": "pr",
+   "title": "[megatron] support mixtral training with megatron backend  (#1325)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/78c8b2711e",
+   "tags": [
+    "megatron",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_6ae2de6195",
+   "kind": "pr",
+   "title": "Update guidance of sppo (#1415)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6ae2de6195",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_c05f6c26b6",
+   "kind": "pr",
+   "title": "Qwen2moe[part1]: add cpu converter option, add CI test for current solutions temporarily (#1267)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/c05f6c26b6",
+   "tags": [
+    "moe"
+   ]
+  },
+  {
+   "id": "verl_fd3f21cb0e",
+   "kind": "pr",
+   "title": "[megatron] qwen3 support (#1337)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/fd3f21cb0e",
+   "tags": [
+    "megatron",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_ba6a2e0bb5",
+   "kind": "pr",
+   "title": "[FSDPCheckpointManager] feat: save huggingface model when 'hf_model' in checkpoint_contents (#1288)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/ba6a2e0bb5",
+   "tags": [
+    "checkpoint"
+   ]
+  },
+  {
+   "id": "verl_312a8cbceb",
+   "kind": "pr",
+   "title": "[SGLang] Add support between mcore0.11 and sglang (#1055)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/312a8cbceb",
+   "tags": [
+    "ppo",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_5acd5cab11",
+   "kind": "pr",
+   "title": "[sglang] fix format issue and data_preprocess file path issue in sglang multiturn example README.md (#1437)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/5acd5cab11",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_8a158a50a6",
+   "kind": "pr",
+   "title": "feat: add qwen3 grpo example (#1435)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/8a158a50a6",
+   "tags": [
+    "grpo"
+   ]
+  },
+  {
+   "id": "verl_4ae9a0fdab",
+   "kind": "pr",
+   "title": "[rollout] fix: missing trust_remote_code option in rollout initialization (#1423)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/4ae9a0fdab",
+   "tags": [
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_325c028ad2",
+   "kind": "pr",
+   "title": "[sglang] Fix data preprocess mismatch in sgl_multiturn example (#1445)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/325c028ad2",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_b2ca3c855f",
+   "kind": "pr",
+   "title": "docs: include SPPO, qwen3, FSDP2 in readme (#1450)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b2ca3c855f",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_6b8706cd4f",
+   "kind": "pr",
+   "title": "[Hardware] Support AMD (ROCMm Kernel) - hardware-agnostic (remove the redundant code) (#1453)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6b8706cd4f",
+   "tags": [
+    "kernel",
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_17f283b1e8",
+   "kind": "pr",
+   "title": "[vllm rollout] minor fix: make vllm version determination stronger (#1401)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/17f283b1e8",
+   "tags": [
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_249c26fdc8",
+   "kind": "pr",
+   "title": "[tests] BREAKING: move recipe.dapo.src to recipe.dapo; move test files to their own namespaces (tests/verl/xxx -> tests/xxx) (#1392)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/249c26fdc8",
+   "tags": [
+    "dapo"
+   ]
+  },
+  {
+   "id": "verl_bc9062d74f",
+   "kind": "pr",
+   "title": "[sglang] Fix tool format and response position ids padding in AsyncSGLangRollout (#1475)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/bc9062d74f",
+   "tags": [
+    "async",
+    "rollout",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_cb1adda924",
+   "kind": "pr",
+   "title": "[Bug] Fix the problem of long inference timeouts when using Async rollout (#1483)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/cb1adda924",
+   "tags": [
+    "async",
+    "rollout"
+   ]
+  },
+  {
+   "id": "verl_9a956c01b3",
+   "kind": "pr",
+   "title": "[doc] Clarifying `gpu_memory_utilization` for different engines (#1491)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/9a956c01b3",
+   "tags": [
+    "memory"
+   ]
+  },
+  {
+   "id": "verl_43782a24bd",
+   "kind": "pr",
+   "title": "[Doc/Docker Image] Update mcore image to use vLLM which support qwen3 and rewrite installation from conda (#1505)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/43782a24bd",
+   "tags": [
+    "ppo",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_9b45fc14f7",
+   "kind": "pr",
+   "title": "Skip max_position_embeddings > sequence length check for vLLM rollouts if RoPE scaling is used (#1522)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/9b45fc14f7",
+   "tags": [
+    "rollout",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_e12edc7f35",
+   "kind": "pr",
+   "title": "[lr_schedular] fix: implement proper min_lr_ratio support in cosine scheduler (#1400)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/e12edc7f35",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_2c8b2b995f",
+   "kind": "pr",
+   "title": "[feat] Sandbox: support sandbox fusion on FaaS & localhost (#1429)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/2c8b2b995f",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_6de40fcdfa",
+   "kind": "pr",
+   "title": "fix #1534, sglang_async missing offload_param config (#1536)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/6de40fcdfa",
+   "tags": [
+    "async",
+    "offload",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_2c991f6ca2",
+   "kind": "pr",
+   "title": "[megatron] fix head_dim in GQA model when load from hf ckpt (#1513)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/2c991f6ca2",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_b52956409c",
+   "kind": "pr",
+   "title": "[megatron] Qwen3moe-part 2: Allow Infer and train tp to be different with CI tests, Fix vllm resharding process (#1444)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b52956409c",
+   "tags": [
+    "megatron",
+    "moe",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_eb077f66e5",
+   "kind": "pr",
+   "title": "Feat/memory optimized loss (#1212)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/eb077f66e5",
+   "tags": [
+    "loss",
+    "memory"
+   ]
+  },
+  {
+   "id": "verl_b8bd596811",
+   "kind": "pr",
+   "title": "[Docker Image] use latest vLLM (0.8.5) to fully support Qwen3 moe (#1544)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b8bd596811",
+   "tags": [
+    "moe",
+    "ppo",
+    "vllm"
+   ]
+  },
+  {
+   "id": "verl_40dcabec38",
+   "kind": "pr",
+   "title": "[BUG] Fix silent bug of using dtype from previous loop scope in build_memory_reference_from_module() (#1553)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/40dcabec38",
+   "tags": [
+    "memory"
+   ]
+  },
+  {
+   "id": "verl_b9a6890ff3",
+   "kind": "pr",
+   "title": "disable fused kernels by default (#1568)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/b9a6890ff3",
+   "tags": [
+    "fused",
+    "kernel"
+   ]
+  },
+  {
+   "id": "verl_8653b1b200",
+   "kind": "pr",
+   "title": "[misc] feat: support return full prompt with chat template in RLHFDataset (#1567)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/8653b1b200",
+   "tags": [
+    "ppo"
+   ]
+  },
+  {
+   "id": "verl_8176d3b96d",
+   "kind": "pr",
+   "title": "[Megatron] Qwen3moe-part3: fix mcore qwen3 moe config, no need for patching now, offer option to freeze moe router (#1540)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/8176d3b96d",
+   "tags": [
+    "megatron",
+    "moe"
+   ]
+  },
+  {
+   "id": "verl_5b24e01d56",
+   "kind": "pr",
+   "title": "[misc] use lazy import on megatron utils components (#1551)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/5b24e01d56",
+   "tags": [
+    "megatron"
+   ]
+  },
+  {
+   "id": "verl_ab24d7b5bb",
+   "kind": "pr",
+   "title": "[BugFix] fix sglang CI, use stable way to download Qwen 7B model (#1585)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/ab24d7b5bb",
+   "tags": [
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_8160ec6a58",
+   "kind": "pr",
+   "title": "Bump to sglang 0.4.6.post4 & unified generate sequences ability between sgl and sgl async (#1577)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/8160ec6a58",
+   "tags": [
+    "async",
+    "sglang"
+   ]
+  },
+  {
+   "id": "verl_88527e6aa5",
+   "kind": "pr",
+   "title": "[BugFix] Megatron: fix checkpoint manager, some states only rank 0 need to save to avoid errors (#1586)",
+   "source": "verl-project/verl",
+   "summary": "https://github.com/verl-project/verl/commit/88527e6aa5",
+   "tags": [
+    "checkpoint",
+    "megatron"
+   ]
+  }
+ ]
+}

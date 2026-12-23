@@ -22,6 +22,9 @@ _FIELDS = {
     "perf/throughput": "throughput",
     "perf/total_num_tokens": "tokens",
 }
+PHASES = ("gen", "old_log_prob", "ref", "reward", "adv", "update_actor", "update_weights",
+          "switch_to_rollout", "switch_to_trainer")
+_FIELDS.update({f"timing_s/{name}": name for name in PHASES})
 _ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 _STEP = re.compile(r"(?<![\w/.-])step\s*[:=]\s*(\d+)(?=\s|$)")
 _PAIR = re.compile(r"(?<![\w/.-])([\w/.-]+)\s*[:=]\s*([^\s,]*)")

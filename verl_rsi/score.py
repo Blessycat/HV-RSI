@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
-from .metrics import parse_lines
+from .metrics import PHASES, parse_lines
 
 
 @dataclass(frozen=True)
@@ -42,11 +42,23 @@ def measure(log: Path, policy: Policy) -> dict:
         expected = row["tokens"] / row["step_time_s"] / policy.devices
         if not math.isclose(expected, row["throughput"], rel_tol=0.01):
             raise ValueError(f"step {step}: per-device throughput inconsistent with tokens/time/device count")
-    ordered = [rows[s] for s in sorted(rows)]
+    return summarize([rows[s] for s in sorted(rows)], policy)
+
+
+def summarize(ordered: list[dict], policy: Policy) -> dict:
+    """Use the matching prefix of a full baseline when a shorter probe is requested."""
+    if len(ordered) != policy.steps:
+        raise ValueError("incomplete measurement window")
+    for row in ordered:
+        if any(name in row and (not math.isfinite(row[name]) or row[name] < 0) for name in PHASES):
+            raise ValueError("invalid stage timing")
     measured = ordered[policy.warmup:]
     seconds = sum(r["step_time_s"] for r in measured)
     tokens = sum(r["tokens"] for r in measured)
+    stages = {name: sum(r[name] for r in measured) / len(measured)
+              for name in PHASES if all(name in r for r in measured)}
     return {"rows": ordered, "step_time_s": seconds / len(measured), "tokens": tokens,
+            "phase_seconds": stages,
             "tokens_per_s": tokens / seconds, "per_device_tps": tokens / seconds / policy.devices}
 
 
@@ -66,4 +78,5 @@ def compare(ref: dict, trial: dict, policy: Policy) -> dict:
                 max_abs_err=max(errors["loss_tol"], errors["kl_tol"]),
                 speedup=gain, primary_score=0.0 if failed else gain,
                 details={"per_device_tps": trial["per_device_tps"], "errors": errors,
+                         "phase_seconds": trial["phase_seconds"],
                          "failed": failed, "measured_tokens": trial["tokens"]})

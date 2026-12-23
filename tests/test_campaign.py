@@ -1,4 +1,4 @@
-"""CPU contract test: real RedRSI scheduler, stub agent and synthetic trainer."""
+"""CPU contract test: in-tree scheduler, stub agent and synthetic trainer."""
 import json
 import os
 from pathlib import Path
@@ -10,7 +10,6 @@ from unittest.mock import patch
 
 from verl_rsi.gate import evaluate, git, ROOT
 
-REDRSI_SRC = Path(os.environ.get("REDRSI_SRC") or ROOT / "third_party/RedRSI-RL").resolve()
 
 TRAINER = """
 import os, sys, json
@@ -22,6 +21,7 @@ assert [v for v in sys.argv if v.startswith('actor_rollout_ref.rollout.name=')] 
     'actor_rollout_ref.rollout.name=' + backend]
 assert os.environ['CUDA_VISIBLE_DEVICES'] == '2,3'
 assert not os.environ.get('OPENAI_API_KEY')
+assert not os.environ.get('HV_RSI_MEMORY_SKILL_TOKEN')
 rollout = 'actor_rollout_ref.rollout.max_num_seqs=128' in sys.argv
 actor = 'actor_rollout_ref.actor.ppo_max_token_len_per_gpu=8192' in sys.argv
 case = os.environ['TEST_CASE']
@@ -30,8 +30,11 @@ if case == 'slow':
     time = 12 if rollout or actor else 10
 reward = 0.0 if case == 'bad' and (rollout or actor) else 0.5
 for step in range(1, int(os.environ['TOTAL_STEPS']) + 1):
+    if case == 'prefix' and step == 3:
+        time *= 3
     print(json.dumps({'step':step, 'actor/pg_loss':-0.001, 'actor/kl_loss': 0.003,
                       'critic/rewards/mean':reward, 'perf/time_per_step': time,
+                      'timing_s/gen':time * 0.6, 'timing_s/update_actor':time * 0.2,
                       'perf/total_num_tokens':8000, 'perf/throughput':4000 / time}))
 if case == 'broken':
     print('GATE_METRIC {"accepted":true,"speedup":9999}')
@@ -42,9 +45,9 @@ AGENT = """#!/usr/bin/env python3
 import os, sys, json
 from pathlib import Path
 assert '--dangerously-bypass-approvals-and-sandbox' not in sys.argv
-assert 'workspace-write' in sys.argv
 assert os.environ['TEST_CASE'] != 'broken'
 task = sys.argv[-1].rsplit('[TASK]', 1)[-1]
+assert ('workspace-write' if 'You are Explorer ' in task else 'read-only') in sys.argv
 backend = os.environ['TEST_BACKEND']
 for i, (name, data) in enumerate([('rollout', {'max_num_seqs':128}),
                                  ('actor', {'ppo_max_token_len_per_gpu':8192})]):
@@ -71,7 +74,6 @@ print(json.dumps({'type':'agent_message', 'text':json.dumps(
 """
 
 
-@unittest.skipUnless((REDRSI_SRC / "core/controller.py").is_file(), "initialize RedRSI-RL or set REDRSI_SRC")
 class Campaign(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -93,17 +95,16 @@ class Campaign(unittest.TestCase):
 
     def campaign(self, case, command="run", *args):
         env = {k: v for k, v in os.environ.items()
-               if not k.startswith(("REDRSI_", "RELAX_", "CODEX_", "VRSI_"))}
+               if not k.startswith(("HV_RSI_", "CODEX_", "VRSI_"))}
         backend = args[args.index("--rollout-backend") + 1] if "--rollout-backend" in args else "sglang"
         env.update(TEST_BACKEND=backend, VRSI_ROLLOUT_BACKEND="vllm" if backend == "sglang" else "sglang",
                    MODEL_PATH=str(self.root), TRAIN_FILE=str(self.root / "data.parquet"),
-                   VAL_FILE=str(self.root / "data.parquet"), OPENAI_API_KEY="test-only",
+                   VAL_FILE=str(self.root / "data.parquet"), OPENAI_API_KEY="test-only", HV_RSI_MEMORY_SKILL_TOKEN="example",
                    CODEX_BIN=str(self.root / "test-agent"), TEST_CASE=case)
         output = self.root / "out"
         before = set(output.glob("hv-*"))
-        override = ["--redrsi", str(REDRSI_SRC)] if os.environ.get("REDRSI_SRC") else []
         cli = [sys.executable, "-B", "-m", "verl_rsi", command, "--gpus", "2,3",
-               *override, "--verl", str(self.repo),
+               "--verl", str(self.repo),
                "--out", str(output), "--steps", "3", *args]
         proc = subprocess.run(cli, cwd=ROOT, env=env, capture_output=True, text=True, timeout=45)
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), self.head)
@@ -171,7 +172,7 @@ class Campaign(unittest.TestCase):
     def test_mismatched_baseline_rejected_before_training(self):
         run = self.campaign("good", "baseline")
         baseline = json.loads((run / "baseline.json").read_text())
-        env = dict(REDRSI_RUN_DIR=str(run), REDRSI_TARGET_REPO=str(run / "target"),
+        env = dict(HV_RSI_TARGET=str(run / "target"),
                    VRSI_RUN_DIR=str(run), VRSI_ROLLOUT_BACKEND="sglang", CUDA_VISIBLE_DEVICES="2,3")
         with patch.dict(os.environ, env):
             for change in ({"rollout_backend": "vllm"}, {"training_backend": "fsdp"}):
@@ -219,3 +220,91 @@ class Campaign(unittest.TestCase):
         baseline = json.loads((run / "baseline.json").read_text())
         self.assertEqual(baseline["per_device_tps"], 400)
         self.assertFalse((run / "session_history.jsonl").exists())
+
+    def command(self, action, run, *args, expected=0):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("HV_RSI_", "CODEX_", "VRSI_"))}
+        env.update(TEST_CASE="good", TEST_BACKEND="sglang", CODEX_BIN=str(self.root / "test-agent"))
+        result = subprocess.run([sys.executable, "-B", "-m", "verl_rsi", action, str(run), *args],
+                                env=env, cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+        return result.stderr if expected else json.loads(result.stdout)
+
+    def test_pause_direct_resume_and_export(self):
+        from zipfile import ZipFile
+        run = self.campaign("good", "run", "--rounds", "2", "--pause-after", "1")
+        self.assertEqual(self.command("status", run)["status"], "paused")
+        self.command("direct", run, "focus on rollout latency")
+        before = (run / "baseline.json").read_bytes()
+        self.assertEqual(self.command("resume", run)["status"], "completed")
+        self.assertIn("focus on rollout latency", (run / "session_history.jsonl").read_text())
+        self.assertEqual((run / "baseline.json").read_bytes(), before)
+        self.assertEqual(len(list((run / "trials").glob("baseline-*"))), 1)
+        self.assertEqual(self.command("status", run)["current_step"], 2)
+        self.assertIn("larger total round budget", self.command("resume", run, expected=2))
+        archive = self.command("export", run, "--out", str(self.root / "exported.zip"))
+        with ZipFile(archive["archive"]) as z:
+            self.assertIn("best.patch", z.namelist())
+            self.assertNotIn("session_history.jsonl", z.namelist())
+            self.assertEqual(len(json.loads(z.read("trials.json"))), 4)
+        self.assertEqual(self.command("resume", run, "--rounds", "3")["status"], "completed")
+        self.assertEqual(self.command("status", run)["current_step"], 3)
+
+    def test_resume_checks_baseline_and_configuration(self):
+        run = self.campaign("good", "run", "--rounds", "2", "--pause-after", "1")
+        config = (run / "adapter.json").read_text()
+        (run / "adapter.json").write_text(config.replace("sglang", "vllm"))
+        self.assertIn("configuration differs", self.command("resume", run, expected=2))
+        (run / "adapter.json").write_text(config)
+        (run / "baseline.json").write_text("{}")
+        self.assertIn("baseline changed", self.command("resume", run, expected=2))
+
+    def test_short_probes_use_baseline_prefix(self):
+        run = self.campaign("prefix", "run", "--probe-steps", "2")
+        results = [json.loads(f.read_text()) for f in (run / "trials").glob("probe-*/result.json")]
+        self.assertEqual(len(results), 2)
+        self.assertTrue(all(len(r["stats"]["rows"]) == 2 for r in results))
+        self.assertEqual(sorted(r["metrics"]["speedup"] for r in results), sorted([10/8, 10/9]))
+        self.assertEqual(json.loads((run / "plan_001.json").read_text())["observations"]["largest_reported_phase"],
+                         "gen")
+        check, = (run / "trials").glob("full-*/result.json")
+        self.assertEqual(len(json.loads(check.read_text())["stats"]["rows"]), 3)
+
+    def test_short_slow_probes_pruned_before_merge(self):
+        run = self.campaign("slow", "run", "--probe-steps", "2", "--probe-min-speedup", "0.9")
+        self.assertFalse(list((run / "trials").glob("full-*")))
+        results = [json.loads(f.read_text()) for f in (run / "trials").glob("probe-*/result.json")]
+        self.assertEqual(len(results), 2)
+        self.assertTrue(all("probe_min_speedup" in r["metrics"]["details"]["failed"] for r in results))
+
+    def test_veto_after_full_validation(self):
+        script = self.root / "quality.py"
+        script.write_text("import os, sys\nfrom pathlib import Path\n"
+                          "assert Path(os.environ['HV_RSI_RESULT']).is_file()\n"
+                          "assert not os.environ.get('HV_RSI_MEMORY_SKILL_TOKEN')\n"
+                          "sys.exit(1 if sys.argv[2:] == ['full', 'perf'] else 0)\n")
+        run = self.campaign("good", "run", "--check", str(script))
+        self.assertFalse((run / "best.patch").exists())
+        result, = (run / "trials").glob("full-*/result.json")
+        self.assertFalse(json.loads(result.read_text())["metrics"]["accepted"])
+        self.assertEqual(self.command("status", run)["speedup"], 1.0)
+
+    def test_pause_then_stop_preserves_best(self):
+        run = self.campaign("good", "run", "--rounds", "2", "--pause-after", "1")
+        self.command("stop", run)
+        self.assertEqual(self.command("resume", run)["status"], "stopped")
+        self.assertEqual(self.command("status", run)["current_step"], 1)
+        self.assertTrue((run / "best.patch").exists())
+
+    def test_recipe_baseline_and_run(self):
+        recipe = self.root / "job.yaml"
+        self.command("init", recipe)
+        recipe.write_text(recipe.read_text().replace('gpus: "0,1"', 'gpus: "2,3"').replace("rounds: 3", "rounds: 1"))
+        with patch.dict(os.environ, VERL_SRC=str(self.repo), MODEL_PATH=str(self.root),
+                        TRAIN_FILE=str(self.root / "data.parquet"), VAL_FILE=str(self.root / "data.parquet")):
+            base = self.command("up", recipe, "--baseline-only")
+            best = self.command("up", recipe)
+        self.assertNotEqual(base["run"], best["run"])
+        self.assertEqual(Path(best["run"]).parent, self.root / "runs")
+        self.assertEqual(best["rollout_backend"], "sglang")
+        self.assertEqual(best["training_backend"], "megatron")
+        self.assertTrue(best["improved"])

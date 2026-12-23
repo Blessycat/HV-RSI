@@ -1,74 +1,104 @@
-# 一次 HV-RSI 实验是怎么跑起来的
+# HV-RSI 源码导读
 
-在 veRL 中，一次 GRPO 训练步包括生成回答、计算奖励与 log probability、计算优势、更新策略和同步权重。HV-RSI 关注的是另一层循环。它先测量原始配置，再尝试几种修改，比较相同工作量下哪一版跑得更快。**一次 RSI 迭代中可以启动多次 veRL，每次 veRL 又跑多个训练步。**
+理解这个项目，先分清两次迭代。veRL 的一个 GRPO step 会生成样本、算奖励和优势、更新策略。HV-RSI 的一轮调优会启动几次这样的训练，对比候选方案。`--steps` 管一次训练跑多久，`--rounds` 管调优循环跑几轮。
 
-## 先找三个入口
-
-| 从哪里看 | 谁负责 | 先弄清的问题 |
-| --- | --- | --- |
-| [HV-RSI 的 launch](../verl_rsi/runner.py) | HV-RSI | 什么代码可以改，怎么运行 veRL，结果怎么判 |
-| [RSIController.run](https://github.com/redai-studio/RedRSI-RL/blob/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e/core/controller.py#L1950) | RedRSI-RL | 哪个 Agent 先工作，怎样合并候选，什么时候进入下一轮 |
-| [main_ppo.py](https://github.com/verl-project/verl/blob/v0.10.0/verl/trainer/main_ppo.py) | veRL | 如何调度生成、奖励、训练和权重更新 |
-
-首版把 RedRSI-RL 当作外部源码依赖。现在 [Git 子模块](../.gitmodules) 固定了上游提交。`--redrsi` 仍可指向独立检出的目录。veRL 仓库由 `--verl` 指定，每次运行会在输出目录克隆一份副本。RedRSI 在这份副本里创建工作树和提交候选。上游控制器源码与输入的 veRL 仓库都无需改动。
-
-## 跟着 run 读一轮
+## 一轮里谁在做决定
 
 ```mermaid
 flowchart TD
-    Base["用选定后端测基线"] -->|基线完整| Plan["规划节点检索经验"]
-    Base -->|失败| Stop["终止本次任务"]
-    Plan --> R["生成侧 Explorer"]
-    Plan --> A["Megatron 侧 Explorer"]
-    R --> PR["单独试跑生成侧修改"]
-    A --> PA["单独试跑训练侧修改"]
-    PR --> M{"有候选通过检查吗"}
-    PA --> M
-    M -->|有| V["合并后重新跑 veRL"]
-    M -->|无| L["记录结果并评估工作流"]
-    V --> B{"数值合格且超过当前最佳吗"}
-    B -->|是| K["保存最佳提交"]
-    B -->|否| L
-    K --> L
-    L -->|仍有轮次| Plan
-    L -->|结束| E["汇总结果，有提升才导出补丁"]
+    B["原始 veRL 提交和基线"] --> P["Planner 读取计时、当前参数和历史结果"]
+    M["分后端经验库"] --> P
+    P --> A["生成侧 Explorer"]
+    P --> T["训练侧 Explorer"]
+    A --> AP["生成侧初筛"]
+    T --> TP["训练侧初筛"]
+    AP --> G{"有通过的分支吗"}
+    TP --> G
+    G -->|有| J["合并到新工作树"]
+    J --> V{"完整复验通过且超过历史最佳吗"}
+    V -->|是| H["更新最佳提交"]
+    V -->|否| K["保留原最佳提交"]
+    G -->|无| K
+    K --> S["写入经验并调整下一轮工作流"]
+    H --> S
+    S --> M
+    S -->|还有预算| P
+    S -->|已结束| O["输出摘要和可用补丁"]
 ```
 
-图中的两条分支表示依赖关系。两个 Explorer 可以同时写代码。两个 Probe 都申请同一组卡，实际排队运行。
+**两个 Explorer 可以同时提方案。两次训练初筛按卡组排队。** 两者的训练都要用基线的整组卡。调度器可以在一个分支准备好时启动训练，同时让另一个分支继续工作。即使只有一个分支通过，合并后仍然执行一次独立复验。
 
-1. [CLI](../verl_rsi/__main__.py) 解析 `--rollout-backend`、卡号和步数。[prepare](../verl_rsi/runner.py) 固定原始提交和本次配置，写入 `adapter.json`。`baseline` 仅调用一次评测，`run` 会先重新测基线。
-2. [profile](../verl_rsi/runner.py) 读取上游的 [默认 DAG](https://github.com/redai-studio/RedRSI-RL/blob/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e/workflow/default_workflow.yaml)，给两个 Explorer 分配生成侧和训练侧的任务，设置 GPU 资源和修改范围。`Controller` 继承上游 `RSIController`，保留上游的主循环。
-3. 规划节点从 [MemoryBank.query](https://github.com/redai-studio/RedRSI-RL/blob/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e/core/memory_bank.py#L145) 取回经验。默认本地检索按关键词重合度打分，对历次实验记录加权。成功和失败都可能被检索到，记录会标明结果。Coding Agent 使用 Codex CLI，它和负责生成 GRPO 样本的推理引擎分开运行。
-4. [调度器](https://github.com/redai-studio/RedRSI-RL/blob/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e/core/dag_scheduler.py#L651) 为每个 Explorer 创建 Git 工作树。默认允许调整两个 JSON 文件。`--allow-source-edits` 额外允许改 veRL 内相应 worker 的 Python 文件，范围见 [backends.py](../verl_rsi/backends.py)。这不涉及直接修改 SGLang、vLLM 或 Megatron-Core 安装包。
-5. 每个 Probe 走上游 [Gate Runner](https://github.com/redai-studio/RedRSI-RL/blob/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e/evaluation/gate_runner.py#L424)，依次调用 [gate.sh](../gate.sh)、[gate.py](../verl_rsi/gate.py)、[训练脚本](../examples/grpo_megatron.sh)。训练脚本从当前工作树执行 `python -m verl.trainer.main_ppo`。每次试验独立启动进程。
-6. [metrics.py](../verl_rsi/metrics.py) 从日志提取指标，[score.py](../verl_rsi/score.py) 计算结果。Gate 用 `GATE_CURVE` 回传逐步曲线，用 `GATE_METRIC` 回传验收结果与相对基线的吞吐比。只有评分完整的实验才会计入 `measured_candidates`。
-7. [WorktreeMVCC](https://github.com/redai-studio/RedRSI-RL/blob/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e/core/dag_scheduler.py#L325) 合并存活的分支。单项通过只表示它可以参与合并。两项合起来是否更快，交给 Verify 实测。控制器比较 [当前最佳分数](https://github.com/redai-studio/RedRSI-RL/blob/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e/core/controller.py#L2106)，再决定是否更新最佳提交。
-8. 每轮结束后 [WorkflowEvolver](https://github.com/redai-studio/RedRSI-RL/blob/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e/core/workflow_evolver.py#L137) 读取调度和验收信息。`TrialMemory` 将实际参数及通过或失败原因加入经验摘要。下一轮从当前工作提交继续，原始基线保持不变。
+### 1. 从命令行到基线
 
-## 两种生成引擎怎么接入
+[__main__.py](../verl_rsi/__main__.py) 把 `up` 的 YAML 字段和 `run` 的命令行参数交给同一个入口。[runner.py](../verl_rsi/runner.py) 中的 `prepare` 检查模型、数据、卡号、工作树和阈值。它记录 veRL 的 Git 提交，在本轮运行目录里复制出 `target/`，移除副本的远端。原始 veRL 仓库不会接收自动提交。
 
-[启动脚本](../examples/grpo_megatron.sh) 把 `model_engine=megatron` 和 `algorithm.adv_estimator=grpo` 固定下来。生成引擎通过 `actor_rollout_ref.rollout.name` 选择。下面是 veRL 接收到调优参数后的对应关系。
+`adapter.json` 保存本次任务实际使用的配置。`profile.yaml` 是按用户选择的后端、设备和源码权限生成的初始 DAG，`workflow.yaml` 保存最新 DAG。`metrics_schema.json` 记录观测指标。
 
-| 候选参数 | [SGLang 封装](https://github.com/verl-project/verl/blob/v0.10.0/verl/workers/rollout/sglang_rollout/async_sglang_server.py#L336) | [vLLM 封装](https://github.com/verl-project/verl/blob/v0.10.0/verl/workers/rollout/vllm_rollout/vllm_async_server.py#L432) |
+[RSIController.run](../verl_rsi/core/controller.py) 首先在 `target/` 上测一次基线。若基线失败，控制器不会请求模型。基线成功后，初始最佳值就是本次基线，后面各轮都用这份原始测量计算加速比。
+
+### 2. 谁看了什么信息
+
+[planning.py](../verl_rsi/planning.py) 从当前最佳结果读取整机 TPS 和阶段耗时。veRL 若上报 `timing_s/gen`、`timing_s/ref`、`timing_s/update_actor` 或 `timing_s/update_weights` 等字段，规划 Agent 会收到相应均值和用时最长的已报告阶段。计时可能重叠，不能直接相加。缺失的阶段会被省略。
+
+[MemoryBank.query](../verl_rsi/core/memory_bank.py) 按任务、引擎、目标、阶段等关键词检索，优先考虑本地验证过的经验。规划 Agent 会收到至多 5 条检索结果和最近两轮摘要。每个 Explorer 收到共享计划、当前参数、自己负责的文件以及本角色的近期对话。会话与 token 用量由 [Agent 客户端](../verl_rsi/agents/client.py) 管理。
+
+| 信息 | 持久化位置 | 如何使用 |
 | --- | --- | --- |
-| `gpu_memory_utilization` | `mem_fraction_static` | `gpu_memory_utilization` |
-| `max_num_seqs` | `max_running_requests` | `max_num_seqs` |
+| 274 条 veRL 历史提交线索 | [verl_history.json](../verl_rsi/resources/verl_history.json) | 从上游 300 条 veRL 记录中筛出带可识别短提交号的条目，只读。标题可供查找实现，不代表性能收益 |
+| SGLang 任务记录 | 输出根目录 `experience_bank.json` | 记录配置、各分支结果、失败原因、复验结果和加速比 |
+| vLLM 任务记录 | 输出根目录 `experience_bank.vllm.json` | 和 SGLang 的本地结果分开保存 |
+| 单次任务的检索、引用、写入 | `memory_audit.jsonl` 和 `memory_bank_writes.jsonl` | 追踪计划引用了哪些经验，以及这一轮学到了什么 |
 
-Megatron 侧的 `ppo_max_token_len_per_gpu` 控制策略更新的动态组批预算，`log_prob_max_token_len_per_gpu` 用于旧策略和参考策略的 log probability 计算。默认不允许 Agent 改算法、模型、后端、全局批量或奖励规则。两个生成引擎独立建基线、存放本地实验记录。相同的参数值在两个引擎上可能有不同效果。
+经验只给规划提供线索。即使同一配置曾经有效，仍要在本次模型、数据和卡组上重新验证。若两个实验的硬件或数据差异很大，可以选择不同的 `--out` 目录。
 
-## 哪些能力还有限制
+### 3. 两个方向怎么进入训练
 
-| 能力 | HV-RSI 当前行为 |
+[DAGResourceScheduler.execute_step](../verl_rsi/core/dag_scheduler.py) 按依赖关系和资源分配任务。每个 Explorer 都从最新的最佳提交创建一个独立 Git worktree。候选代码不能改动训练批量、数据集、卡数、验收器或后端选择。
+
+| 负责范围 | 默认配置文件 | 启用 `--allow-source-edits` 后额外允许的目录 |
+| --- | --- | --- |
+| SGLang 生成 | `verl_rsi_rollout.json` | `verl/workers/rollout/sglang_rollout/` |
+| vLLM 生成 | `verl_rsi_rollout.json` | `verl/workers/rollout/vllm_rollout/` |
+| Megatron 训练 | `verl_rsi_actor.json` | `verl/workers/engine/megatron/` |
+
+[gate.py](../verl_rsi/gate.py) 检查改动范围、配置类型、候选文件哈希和卡组。[训练配方](../verl_rsi/resources/grpo_megatron.sh) 从候选目录启动 `python -m verl.trainer.main_ppo`。`model_engine=megatron` 决定训练引擎，`actor_rollout_ref.rollout.name` 选择推理引擎。`MODEL_PATH` 是 GRPO 的初始权重，`--model` 是给调优 Agent 使用的模型。
+
+`gpu_memory_utilization` 影响生成引擎的显存预算。`max_num_seqs` 在 SGLang 路径映射到 `max_running_requests`，在 vLLM 路径映射到 `max_num_seqs`。Megatron 一侧的两个参数分别控制策略更新和对数概率计算的单卡 token 预算。小批量下，提高上限可能没有任何效果。
+
+### 4. 哪些改动可以留下
+
+[evaluation/gate_runner.py](../verl_rsi/evaluation/gate_runner.py) 管理子进程、超时和结果协议。训练日志直接落入独立文件。外层只接收评测器输出的 `GATE_METRIC`，避免把训练进程打印的同名文本认作验收结论。
+
+[metrics.py](../verl_rsi/metrics.py) 解析 veRL 日志。[score.py](../verl_rsi/score.py) 检查步数是否连续、指标是否有限、每步的吞吐是否与 token 数和耗时匹配。初筛可缩短窗口，基线也截取同样的前缀。数值比较包含预热步，计算吞吐时去掉预热步。
+
+1. 单个分支先过数值和数据量检查。可用 `--probe-min-speedup` 淘汰明显偏慢的候选。
+2. `WorktreeMVCC.merge_candidates` 把通过的改动放进新工作树。遇到无法三方合并的文件时，舍弃得分较低分支的全部改动，避免只应用半份方案。
+3. `verify_full` 在相同后端和设备上重新跑满指定步数。通过验收仅表示候选满足约束。只有整机 TPS 严格超过已验证最佳值，控制器才提交并快进 `target/`。
+4. 无改动、越界或无合格分支时跳过相应训练。候选全部测不出有效指标时，命令返回错误。有效测量未提速时，保留上一轮的最佳结果。
+
+可重复指定 `--check /path/to/check.py` 或 `--check /path/to/check.sh` 追加受信任的检查脚本。每个脚本收到三个位置参数，依次是工作树目录、`full` 或 `probe`、`auto` 或 `perf`。`HV_RSI_RESULT` 指向当前结果文件。基线也会执行检查。退出码非零可否决候选，脚本无法让未通过内置规则的候选进入下一阶段。脚本会被复制并校验哈希，请使用独立脚本并在受控环境运行。
+
+### 5. 下一轮为何会不同
+
+第一层变化发生在被调优的 veRL 工作树。通过复验并提速的改动成为下一轮起点。另一个变化发生在调优流程本身。[WorkflowEvolver.evolve](../verl_rsi/core/workflow_evolver.py) 读取调度统计和验收结果，生成下一轮 DAG。每轮的工作流快照和变化原因保存在 `workflow_history/`。
+
+- 默认保留生成和训练两个分支，允许按观测到的等待时间收紧规划预算。
+- `--adaptive` 允许在一个和两个分支之间切换。连续初筛失败或资源碎片较多时可先缩减到生成侧。资源允许且没有进展时恢复另一个分支。保留的最佳工作流可用于连续退化后的回退。
+- `--fixed-workflow` 固定拓扑和预算，仍会记录经验。适合对照实验。
+
+工作流改变不影响卡数、后端、数值阈值或最终复验要求。`checkpoint.json` 保存已完成的轮数、工作流、历史最佳、基线摘要及控制指令位置。`resume` 会核对任务配置、基线哈希和最佳提交。恢复的是调优进度，每次实际训练仍然从指定模型开始。
+
+## 与 RedRSI-RL 的对应关系
+
+参考版本为 [ad8ba7b](https://github.com/redai-studio/RedRSI-RL/tree/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e)。具体来源见 [NOTICE](../NOTICE)。
+
+| 上游模块或能力 | HV-RSI 的处理 |
 | --- | --- |
-| 多 Agent、经验库、工作树和合并 | 直接调用 RedRSI-RL 的实现，额外记录实际试跑参数 |
-| 工作流自适应 | 保留每轮评估、历史版本和范围调整逻辑。探索宽度固定为 2，不能自动增减分支或缩小 Probe 卡组 |
-| 验收和剪枝 | 拒绝越界文件、缺失指标和超过阈值的数值偏差。Probe 与 Verify 使用相同步数和卡组。数值合格但较慢的候选仍可能参与合并 |
-| Relax 热调优 | `ProcessOnly` 禁用在线接口，试验之间不复用显存里的模型和 worker |
-| 上游通用能力 | 当前入口只开放 `baseline`、`run`、`compare`。没有接入原有 WebUI、任务恢复、任意训练命令、自动生成验收脚本或其他上游配方 |
-| 适用范围 | 单机 CUDA、训推共卡、TP=1 的 GRPO 短跑。CPU 测试覆盖配置、调度和验收。实际显存、吞吐、训练稳定性仍需上卡验证 |
+| DAG、资源分配、Git 工作树合并 | 移植到 `core/dag_scheduler.py`，调整同卡组比较、版本检查、配置合并和冲突处理 |
+| 工作流演化、轻量 YAML、默认 DAG | 移植到 `core/` 和 `resources/`，限制演化范围，保留设备与后端约束 |
+| 经验库、Agent 客户端、指标定义和评测器 | 改写为包内模块，按后端隔离经验、限制写入、处理真实 veRL 指标 |
+| 控制器、配方入口、用户干预 | 按 veRL 实验周期重写，保留轮次恢复、指令和额外验收能力 |
+| 运行监控 | 在 `observability.py` 和 `dashboard.html` 内独立实现只读看板及筛选导出 |
+| Relax 专用热更新、其他训练配方、由 Agent 生成和修改验收脚本 | 未移植。当前使用独立 veRL 进程、固定数值判据和用户提供的额外检查 |
 
-## 第一次看实验结果
-
-先看 `summary.json` 的 `improved` 和 `best_tps`。再看 `steps.jsonl` 里的 `accepted` 和 `improved`。前者表示合并复验达到验收条件，后者表示同时超过历史最佳。最后到 `trials/` 对照 `settings.json`、`train.log` 和 `result.json`。若运行失败，日志及 `steps.jsonl` 的错误信息比加速比更有用。
-
-要确认这次经验有没有被下一轮使用，可对照 `memory_bank_writes.jsonl`、`memory_audit.jsonl` 中的记录 ID。要确认工作流有没有变化，检查 `steps.jsonl` 中的 `workflow_mutations` 和 `workflow_history/`。调用了演化函数并不保证每一轮都会改动 DAG。
+这套实现没有运行时的上游路径、包导入或 Git 子模块。需要继续扩展训练配方时，应同时更新真实训练参数、指标解析和 [Hydra 配置测试](../tests/test_hydra.py)，避免只增加命令行选项而未传入 veRL。

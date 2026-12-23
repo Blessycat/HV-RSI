@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 
+from .backends import ROLLOUTS
 from .score import Policy, compare, measure
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +24,6 @@ KNOBS = {
         "log_prob_max_token_len_per_gpu": ("VRSI_LOGPROB_TOKENS", 16384, 1024, 65536),
     },
 }
-SOURCES = ("verl/workers/rollout/sglang_rollout/", "verl/workers/engine/megatron/")
 
 
 def git(repo, *args):
@@ -51,6 +51,7 @@ def validate_tree(repo: Path, cfg: dict, baseline: bool):
     if not (repo / ".git").exists() or not (repo / "verl/__init__.py").is_file():
         raise ValueError("not a veRL worktree")
     base = cfg["base"]
+    source_dirs = ROLLOUTS[cfg["rollout_backend"]].source_dirs
     # Include ignored files so a shadow module cannot slip past the change check.
     extras = git(repo, "ls-files", "--others", "-z")
     diff = git(repo, "diff", "--no-renames", "--name-only", "-z", base, "--")
@@ -68,7 +69,7 @@ def validate_tree(repo: Path, cfg: dict, baseline: bool):
         digests[name] = hashlib.sha256(path.read_bytes()).hexdigest()
         if name in KNOBS:
             continue
-        if cfg["allow_source_edits"] and name.startswith(SOURCES) and name.endswith(".py"):
+        if cfg["allow_source_edits"] and name.startswith(source_dirs) and name.endswith(".py"):
             continue
         raise ValueError(f"out-of-scope edit: {name}")
     return read_knobs(repo), digests
@@ -88,6 +89,9 @@ def evaluate(repo, rung, phase):
             rung not in ("full", "probe")):
         raise ValueError("wrong gate invocation")
     cfg = json.loads((run / "adapter.json").read_text())
+    backend = ROLLOUTS[os.environ["VRSI_ROLLOUT_BACKEND"]]
+    if any(cfg.get(k) != v for k, v in backend.metadata.items()):
+        raise ValueError("backend differs from campaign configuration")
     policy = Policy(**cfg["policy"])
     if os.environ.get("CUDA_VISIBLE_DEVICES") != cfg["gpus"]:
         raise ValueError("candidate device set differs from baseline")
@@ -95,6 +99,9 @@ def evaluate(repo, rung, phase):
     initial = repo == target and rung == "full" and phase == "auto" and not ref.exists()
     if not initial and (not ref.is_file() or not repo.is_relative_to(run / "worktrees")):
         raise ValueError("a candidate needs the original baseline and an isolated worktree")
+    reference = None if initial else json.loads(ref.read_text())
+    if reference is not None and any(reference.get(k) != v for k, v in backend.metadata.items()):
+        raise ValueError("candidate and baseline must use the same rollout and training engines")
     prefix = "baseline" if initial else rung
     trial = Path(tempfile.mkdtemp(dir=run / "trials", prefix=prefix + "-"))
     knobs, files = validate_tree(repo, cfg, initial)
@@ -103,7 +110,7 @@ def evaluate(repo, rung, phase):
             raise ValueError("candidate must not commit changes")
         if not cfg["allow_source_edits"] and knobs == read_knobs(target):
             raise ValueError("no change to effective settings")
-    dump(trial / "settings.json", dict(worktree=str(repo), rung=rung, knobs=knobs, files=files))
+    dump(trial / "settings.json", dict(**backend.metadata, worktree=str(repo), rung=rung, knobs=knobs, files=files))
     env = dict(os.environ)
     for key in ("OPENAI_API_KEY", "CODEX_API_KEY", "ANTHROPIC_API_KEY", "RELAX_BEARER_TOKEN",
                 "GITHUB_TOKEN", "GH_TOKEN", "REDRSI_MEMORY_SKILL_TOKEN"):
@@ -112,21 +119,25 @@ def evaluate(repo, rung, phase):
     import_paths = [str(repo)]
     if env.get("VRSI_TRAIN_PYTHONPATH"):
         import_paths.append(env["VRSI_TRAIN_PYTHONPATH"])
-    env.update(knobs, VERL_RSI_OUTPUT_DIR=str(trial), PYTHONPATH=os.pathsep.join(import_paths),
+    env.update(knobs, VRSI_ROLLOUT_BACKEND=backend.name,
+               VERL_RSI_OUTPUT_DIR=str(trial), PYTHONPATH=os.pathsep.join(import_paths),
                PYTHONDONTWRITEBYTECODE="1", GPUS_PER_NODE=str(policy.devices),
                TOTAL_STEPS=str(policy.steps))
     log = trial / "train.log"
     with log.open("wb") as f:
-        proc = subprocess.run(["bash", str(ROOT / "examples/grpo_megatron_sglang.sh")],
+        proc = subprocess.run(["bash", str(ROOT / "examples/grpo_megatron.sh")],
                               cwd=repo, env=env, stdout=f, stderr=subprocess.STDOUT)
     if proc.returncode:
         raise RuntimeError(f"training exited {proc.returncode}, see {log}")
     if validate_tree(repo, cfg, initial) != (knobs, files):
         raise ValueError("candidate changed during training")
     stats = measure(log, policy)
+    stats.update(backend.metadata)
     if initial:
         dump(ref, stats, "x")
-    result = compare(json.loads(ref.read_text()), stats, policy)
+        reference = stats
+    result = compare(reference, stats, policy)
+    result["details"].update(backend.metadata)
     result["details"]["log"] = str(log)
     result["details"]["strategies"] = [k.removeprefix("VRSI_") + "=" + v for k, v in knobs.items()]
     dump(trial / "result.json", {"metrics": result, "stats": stats})

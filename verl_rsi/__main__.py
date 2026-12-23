@@ -1,17 +1,21 @@
 """HV-rsi CLI."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 
+from .backends import DEFAULT_ROLLOUT, ROLLOUTS
+from .gate import ROOT
 from .runner import launch
 from .score import Policy, compare, measure
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="python -m verl_rsi", description="HV-rsi | veRL GRPO, SGLang + Megatron")
+    parser = argparse.ArgumentParser(prog="python -m verl_rsi",
+                                     description="HV-rsi | veRL GRPO, SGLang or vLLM + Megatron")
     commands = parser.add_subparsers(dest="command", required=True)
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--steps", type=int, default=5, help="total training steps including warmup")
@@ -25,7 +29,11 @@ def main():
     for cmd, help_msg in (("baseline", "one training job without an agent"),
                           ("run", "baseline plus RedRSI optimization rounds")):
         cmd_parser = commands.add_parser(cmd, parents=[common], help=help_msg)
-        cmd_parser.add_argument("--redrsi", type=Path, required=True)
+        cmd_parser.add_argument("--redrsi", type=Path,
+                                default=Path(os.environ.get("REDRSI_SRC") or ROOT / "third_party/RedRSI-RL"),
+                                help="override REDRSI_SRC or the pinned RedRSI-RL submodule")
+        cmd_parser.add_argument("--rollout-backend", choices=tuple(ROLLOUTS), default=DEFAULT_ROLLOUT,
+                                help="rollout engine for all trials (default: sglang). Training always uses Megatron.")
         cmd_parser.add_argument("--verl", type=Path, required=True)
         cmd_parser.add_argument("--gpus", required=True, help="ordered CUDA IDs, e.g. 0,1")
         cmd_parser.add_argument("--out", type=Path, default=Path("runs"))

@@ -17,7 +17,18 @@ from unittest.mock import patch
 from verl_rsi.metrics import parse_lines
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "examples" / "grpo_megatron_sglang.sh"
+SCRIPT = Path(__file__).resolve().parents[1] / "examples" / "grpo_megatron.sh"
+LEGACY_SCRIPT = SCRIPT.with_name("grpo_megatron_sglang.sh")
+
+
+class RecipeTest(unittest.TestCase):
+    def test_invalid_backend_rejected_before_launch(self):
+        for backend in ("", "unknown", "sglang,other", "vllm model_engine=dp"):
+            with self.subTest(backend=backend):
+                proc = subprocess.run(["bash", str(SCRIPT)], capture_output=True, text=True,
+                                      env={**os.environ, "VRSI_ROLLOUT_BACKEND": backend}, timeout=10)
+                self.assertEqual(proc.returncode, 2)
+                self.assertIn("VRSI_ROLLOUT_BACKEND must be sglang or vllm", proc.stderr)
 
 
 @unittest.skipUnless(os.environ.get("VERL_SRC"), "set VERL_SRC to a trusted veRL v0.10.0 checkout")
@@ -49,16 +60,28 @@ class VeRLIntegrationTest(unittest.TestCase):
             )
             overrides = dict(VRSI_MEMORY="0.45", VRSI_MAX_SEQS="128",
                              VRSI_ACTOR_TOKENS="8192", VRSI_LOGPROB_TOKENS="4096")
-            for knobs, expected in [({}, (0.5, 256, 16384, 16384)), (overrides, (0.45, 128, 8192, 4096))]:
-                with self.subTest(knobs=knobs), patch.dict(os.environ, env | knobs, clear=True):
-                    raw = subprocess.check_output(["bash", str(SCRIPT)], cwd=self.repo, timeout=10)
+            defaults = (0.5, 256, 16384, 16384)
+            tuned = (0.45, 128, 8192, 4096)
+            cases = [(SCRIPT, {}, "sglang", defaults), (LEGACY_SCRIPT, {}, "sglang", defaults)]
+            for backend in ("sglang", "vllm"):
+                choice = {"VRSI_ROLLOUT_BACKEND": backend}
+                cases.extend([(SCRIPT, choice, backend, defaults),
+                              (SCRIPT, choice | overrides, backend, tuned)])
+            for script, knobs, backend, expected in cases:
+                with self.subTest(script=script.name, knobs=knobs), patch.dict(os.environ, env | knobs, clear=True):
+                    raw = subprocess.check_output(["bash", str(script)], cwd=self.repo, timeout=10)
                     args = raw.decode().rstrip("\0").split("\0")
                     self.assertEqual(args[:2], ["-m", "verl.trainer.main_ppo"])
+                    self.assertEqual([a for a in args if a.startswith("actor_rollout_ref.rollout.name=")],
+                                     [f"actor_rollout_ref.rollout.name={backend}"])
                     with initialize_config_dir(version_base=None, config_dir=str(config_dir)):
                         cfg = compose(config_name="ppo_trainer", overrides=args[2:], return_hydra_config=True)
                     ref, actor, rollout = cfg.actor_rollout_ref.ref, cfg.actor_rollout_ref.actor, cfg.actor_rollout_ref.rollout
                     self.assertEqual((cfg.algorithm.adv_estimator, actor.strategy, ref.strategy, rollout.name),
-                                     ("grpo", "megatron", "megatron", "sglang"))
+                                     ("grpo", "megatron", "megatron", backend))
+                    self.assertTrue(cfg.actor_rollout_ref.hybrid_engine)
+                    self.assertEqual((actor.megatron.tensor_model_parallel_size, rollout.tensor_model_parallel_size),
+                                     (1, 1))
                     self.assertTrue(actor.use_kl_loss)
                     self.assertTrue(actor.use_dynamic_bsz)
                     self.assertTrue(rollout.log_prob_use_dynamic_bsz)

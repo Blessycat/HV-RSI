@@ -9,7 +9,8 @@ import subprocess
 import sys
 import tempfile
 
-from .gate import KNOBS, ROOT, SOURCES, dump, git, read_knobs
+from .backends import ROLLOUTS, Rollout
+from .gate import KNOBS, ROOT, dump, git, read_knobs
 
 GATE = str(ROOT / "gate.sh")
 
@@ -18,16 +19,17 @@ def profile(args, run, policy):
     from core.yaml_lite import load_yaml_file, save_yaml_file
 
     workflow = load_yaml_file(args.redrsi / "workflow/default_workflow.yaml")
-    workflow["name"] = "hv_rsi_verl_grpo"
+    backend = ROLLOUTS[args.rollout_backend]
+    workflow["name"] = f"hv_rsi_verl_grpo_{backend.name}_megatron"
     workflow["evolution_policy"].update(min_fork_width=2, max_fork_width=2,
                                         plateau_expand_fork=False)
     scopes = [[name] + ([src + "**/*.py"] if args.allow_source_edits else [])
-              for name, src in zip(KNOBS, SOURCES, strict=True)]
+              for name, src in zip(KNOBS, backend.source_dirs, strict=True)]
     for node in workflow["nodes"]:
         kind = node["type"]
         if kind in ("explore", "probe"):
             index = int(node["id"].rsplit("_", 1)[-1])
-            node["role"] = ("SGLang rollout", "Megatron actor and log probabilities")[index] + " " + kind
+            node["role"] = (f"{backend.label} rollout", "Megatron actor and log probabilities")[index] + " " + kind
             node["scope_globs"] = scopes[index]
         elif kind != "evolve":
             node["scope_globs"] = scopes[0] + scopes[1]
@@ -48,7 +50,8 @@ def prepare(args, policy):
             raise ValueError(f"set {key} to an existing absolute local path")
     repo = args.verl
     if not (args.redrsi / "core/controller.py").is_file():
-        raise ValueError("expected RedRSI-RL source at --redrsi")
+        raise ValueError(f"missing RedRSI-RL at {args.redrsi}. Run git submodule update --init "
+                         "or pass --redrsi /path/to/RedRSI-RL")
     if not (repo / ".git").exists() or not (repo / "verl/trainer/main_ppo.py").is_file():
         raise ValueError("expected a veRL Git checkout at --verl")
     if args.out.is_relative_to(repo) or args.out.is_relative_to(args.redrsi):
@@ -70,21 +73,22 @@ def prepare(args, policy):
     git(target, "config", "user.email", "hv-rsi@localhost")
     git(target, "config", "user.name", "HV-rsi")
     (run / "trials").mkdir()
-    dump(run / "adapter.json", dict(base=base, gpus=args.gpus, policy=asdict(policy),
+    backend = ROLLOUTS[args.rollout_backend]
+    dump(run / "adapter.json", dict(**backend.metadata, base=base, gpus=args.gpus, policy=asdict(policy),
                                     allow_source_edits=args.allow_source_edits,
                                     workload={k: os.environ.get(k, default) for k, default in
                                               (("TRAIN_BATCH_SIZE", "8"), ("ROLLOUT_N", "4"))}))
     os.environ.update(VRSI_ROOT=str(ROOT), VRSI_PYTHON=sys.executable, VRSI_RUN_DIR=str(run),
                       RELAX_RSI_GATE_TIMEOUT_S=str(args.timeout), CUDA_VISIBLE_DEVICES=args.gpus,
-                      CODEX_SANDBOX_MODE="workspace-write")
+                      VRSI_ROLLOUT_BACKEND=backend.name, CODEX_SANDBOX_MODE="workspace-write")
     sys.path.insert(0, str(args.redrsi))
     return run
 
 
-def guidance(allow_source):
+def guidance(backend: Rollout, allow_source):
     lines = [
         "Only Explorer agents may edit. Other agents inspect and advise only.",
-        "Optimize colocated veRL GRPO (SGLang + Megatron). Never launch a job, change "
+        f"Optimize colocated veRL GRPO ({backend.label} + Megatron). Never launch a job, change "
         "backends, workload, metrics, reward or gates. Do not git add or commit. "
         "Each Explorer creates or updates its own JSON object in the worktree root. "
         "Omitted values use defaults. Keep differing prior values if still useful.",
@@ -94,7 +98,7 @@ def guidance(allow_source):
                            for k, (_, v, lo, hi) in knobs.items())
         lines.append(f"explore_{i} may only edit {name} ({params}).")
         if allow_source:
-            lines.append(f"explore_{i} may also optimize Python files under {SOURCES[i]}.")
+            lines.append(f"explore_{i} may also optimize Python files under {backend.source_dirs[i]}.")
     return "\n".join(lines)
 
 
@@ -104,6 +108,7 @@ def require_baseline(result):
 
 
 def launch(args, policy):
+    backend = ROLLOUTS[args.rollout_backend]
     run = prepare(args, policy)
     target = run / "target"
     if args.command == "baseline":
@@ -111,7 +116,7 @@ def launch(args, policy):
         result = execute_single_gate({"path": GATE, "kind": "manual_sh"}, target,
                                      target_repo=target, run_dir=run, phase="auto")
         require_baseline(result)
-        return dict(run=str(run), tokens_per_s=result["tokens_per_s"],
+        return dict(**backend.metadata, run=str(run), tokens_per_s=result["tokens_per_s"],
                     per_device_tps=result["details"]["per_device_tps"])
 
     from core.controller import RSIController, RSIRunConfig
@@ -175,7 +180,7 @@ def launch(args, policy):
             return checked
 
     failures = []
-    task = "Improve veRL GRPO tokens/s with SGLang and Megatron under fixed numerical gates"
+    task = f"Improve veRL GRPO tokens/s with {backend.label} and Megatron under fixed numerical gates"
     config = RSIRunConfig(run_id=run.name, logs_root=str(args.out), target_repo=str(target),
                           task_name=task, eval_script=GATE, gate_scripts=[GATE],
                           workflow_path=profile(args, run, policy), codex_mode="cli",
@@ -192,12 +197,12 @@ def launch(args, policy):
     controller.stage_plan = {"determined_by": "HV-rsi", "stages": [
         {"id": "perf", "title": "GRPO throughput", "objective": task,
          "required_subgates": ["smoke", "parity", "perf"]}]}
-    bank = args.out / "experience_bank.json"
+    bank = backend.bank_path(args.out)
     seed = args.redrsi / "memory/experience_bank.json"
     if not bank.exists() and seed.is_file():
         shutil.copyfile(seed, bank)
     controller.memory_bank = TrialMemory(json_path=bank, run_dir=run)
-    controller.codex.inject_steering(guidance(args.allow_source_edits), source="HV-rsi", sticky=True)
+    controller.codex.inject_steering(guidance(backend, args.allow_source_edits), source="HV-rsi", sticky=True)
     state = controller.run()
     best = controller.verified_best_commit
     if not best or state["status"] != "completed":
@@ -208,7 +213,7 @@ def launch(args, policy):
         with open(patch, "wb") as f:
             subprocess.run(["git", "-C", str(target), "diff", "--binary", controller.base_commit,
                             best, "--"], stdout=f, check=True)
-    summary = dict(run=str(run), base=controller.base_commit, verified_best=best,
+    summary = dict(**backend.metadata, run=str(run), base=controller.base_commit, verified_best=best,
                    measured_candidates=controller.measured_candidates,
                    improved=bool(patch), speedup=controller.best_metrics["speedup"], patch=patch,
                    baseline_tps=controller.baseline_metrics["tokens_per_s"],

@@ -1,0 +1,3 @@
+[submodule "RedRSI-RL"]
+	path = third_party/RedRSI-RL
+	url = https://github.com/redai-studio/RedRSI-RL.git

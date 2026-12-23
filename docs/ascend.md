@@ -69,6 +69,51 @@ bash examples/ascend_grpo.sh tune
 
 `steps.jsonl` 记录验收原因，`summary.json` 给出 `baseline_tps`、`best_tps` 和 `improved`。通过复验且快于基线时才生成 `best.patch`。短跑只能检查流程并初筛配置，正式性能结论需要更长窗口和多次复测。实例需在云平台手动释放或设置自动关机。
 
+### 按基线数据选择候选
+
+在已配置好模型、训练集、验证集和 veRL 环境的终端里运行。下面的网格实验将推理显存常驻作为唯一候选，重新测量正常基线。先确认卡上有足够的剩余显存容纳训练引擎和推理缓冲区。
+
+```bash
+hv-rsi run --agent grid --npus 0,1 --verl "$VERL_SRC" \
+  --rollout-backend sglang --npu-resident --steps 6 --warmup 2 \
+  --probe-steps 4 --probe-min-speedup 1.0 --out ./runs
+```
+
+每次新的 NPU 实验对基线和候选分别分配空的 Triton 缓存目录。第 1、2 步只参与数值检查。用第 3、4 步筛选，通过后启动独立进程，用第 3 至第 6 步做完整复验。比较平均步时和整机吞吐，同时查看进程用时，避免把编译开销忽略在短作业的成本之外。
+
+以下选项仅面向 veRL v0.10.0 的 Ascend SGLang 后端。默认全部关闭。每项在 `verl_rsi_rollout.json` 里用整数 0 或 1 表示。使用网格时只测试显式选中的组合，建议先逐个检验，再试组合。使用 Agent 时仅开放选中的键，允许探索者放弃没有依据的改动。
+
+| CLI 选项 | 配置项 | 改动和适用条件 |
+| --- | --- | --- |
+| `--npu-graph` | `sglang_npu_graph` | 仅对解码捕获图，捕获批量上限为 32，保持预填充逐次执行。适合小批量解码时设备频繁等待下发的情况。需支持 SGLang 0.5.20 对应图参数。 |
+| `--npu-resident` | `sglang_resident` | 设置 `free_cache_engine=false`，减少推理内存反复释放与恢复。继续每步更新权重并刷新 KV。显存不足时关闭。 |
+| `--npu-fast-poll` | `fast_poll` | 将 veRL v1 采样器的轮询间隔从 2 秒调到 0.2 秒。短采样任务可减少等待，也会增加主机轮询频率。 |
+
+`plan_001.json` 的 `observations` 包含去预热后的阶段耗时、步间吞吐变异系数、整批回答总数和可用的分卡 token 峰值。整批回答总数只能用作并发上界。判断实际队列与设备执行情况时，先独立采集，再关闭采集重跑正式基线和候选。
+
+#### 采集独立的 NPU 诊断窗口
+
+在同一训练环境中使用 `npu-profile`。命令用单独的 veRL 工作树训练 1 步，调用 SGLang 的 torch_npu 采集器，在第 0 个副本请求一个短窗口。采集的步不会进入基线或候选。输出目录必须是新目录。保留原始 trace 供 MindStudio 查看，只向规划器传递数值摘要。
+
+```bash
+hv-rsi npu-profile --verl "$VERL_SRC" --npus 0,1 --out ./profile-a --start 24 --count 12
+hv-rsi npu-profile --verl "$VERL_SRC" --npus 0,1 --out ./profile-b --start 24 --count 12 --npu-graph
+hv-rsi run --agent grid --npus 0,1 --verl "$VERL_SRC" --profile-base ./profile-a/profile.json \
+  --npu-graph --steps 6 --warmup 2 --probe-steps 4 --probe-min-speedup 1 --out ./runs
+hv-rsi export "$RUN" --out ./profile-comparison.html \
+  --profile-base ./profile-a/profile.json --profile-candidate ./profile-b/profile.json
+```
+
+用命令输出的运行目录设置 `RUN`。请根据负载调整起点和采集长度。采集器需要已完成的 `profiler_info*.json` 与同一副本的 `ASCEND_PROFILER_OUTPUT/kernel_details.csv`。报告用首个核开始至最后一个核结束的跨度作分母，以核执行时间区间并集作分子。该比例只描述采集窗口。若同目录的 `api_statistic.csv` 提供可识别的 ACL 记录，会同时给出 `aclrtLaunchKernel*` 和 `aclmdlRIExecuteAsync` 的调用次数。用外部摘要时，检查模型、设备、采样阶段和负载是否可比，工具无法自动证明外部文件来自当前实验。
+
+#### 配对采样
+
+先对相同原始配置重复测量，记录数值与耗时波动。若普通异步采样的波动妨碍短窗比较，`--paired-sampling` 可在支持 SGLang 插件的环境中为基线、筛选、复验同时开启逐请求随机数。每个种子由原始种子、步号、样本编号和同组回答序号计算。采样温度、每题回答数和训练目标保持不变，仍实时生成回答。该选项只适用于内置单轮 GRPO 配方，数据必须提供稳定的样本编号。
+
+插件只在当次训练的子进程中注册。它给 SGLang 的采样批次绑定请求种子，由引擎原生的 `multinomial_with_seed` 采样。模型前向仍走原有算子。建议先执行 `--check-only` 检查插件接口。每次计分前，框架检查请求数、种子唯一性、每个工作进程的采样调用记录以及每步种子集合与基线是否一致。任一检查失败会阻止该次计分。
+
+配对能够减小采样顺序带来的干扰，无法保证不同执行路径的浮点结果或回答逐位相同。采样实现本身有额外成本。请分别报告配对实验和常规实验的吞吐，保留相同的验收门槛，避免把两种采样方式的成绩直接相除。
+
 ## 4. 复用已有环境和输入
 
 下列变量可按需独立设置。保持同一组变量执行 `prepare`、`baseline` 和 `grid`。模型和数据都已挂载时可跳过 Hugging Face 下载。

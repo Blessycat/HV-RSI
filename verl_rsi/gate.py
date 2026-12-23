@@ -13,6 +13,7 @@ from dataclasses import replace
 from .backends import ROLLOUTS
 from .core.storage import dump
 from .devices import npu_version, selection, visibility
+from .diagnostics import workload_profile
 from .score import Policy, compare, measure, summarize
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,9 +34,32 @@ def git(repo, *args):
     return subprocess.check_output(["git", "-C", str(repo), *args], text=True)
 
 
-def read_knobs(repo: Path) -> dict:
+# Each execution option requires explicit permission from the campaign owner.
+NPU_OPTIONS = {
+    "npu_graph": ("sglang_npu_graph", "VRSI_NPU_GRAPH", "capture decode graphs, keep prefill eager"),
+    "npu_resident": ("sglang_resident", "VRSI_NPU_RESIDENT", "retain rollout buffers between updates, requires HBM headroom"),
+    "npu_fast_poll": ("fast_poll", "VRSI_NPU_FAST_POLL", "poll ready trajectories every 200 ms instead of 2 s"),
+}
+
+
+def npu_options(cfg):
+    return {key: (env, hint) for flag, (key, env, hint) in NPU_OPTIONS.items() if cfg.get(flag) is True}
+
+
+def knob_definitions(cfg=None):
+    options = npu_options(cfg or {})
+    if not options:
+        return KNOBS
+    if (cfg.get("device"), cfg.get("rollout_backend"), cfg.get("verl_version")) != ("npu", "sglang", "0.10.0"):
+        raise ValueError("NPU rollout probes require Ascend, SGLang and veRL v0.10.0")
+    rollout = "verl_rsi_rollout.json"
+    knobs = {key: (env, 0, 0, 1) for key, (env, _) in options.items()}
+    return {**KNOBS, rollout: {**KNOBS[rollout], **knobs}}
+
+
+def read_knobs(repo: Path, cfg=None) -> dict:
     env = {}
-    for name, allowed in KNOBS.items():
+    for name, allowed in knob_definitions(cfg).items():
         path = repo / name
         if path.is_symlink():
             raise ValueError("symlink rejected: " + name)
@@ -76,7 +100,7 @@ def validate_tree(repo: Path, cfg: dict, baseline: bool):
         if cfg["allow_source_edits"] and name.startswith(source_dirs) and name.endswith(".py"):
             continue
         raise ValueError(f"out-of-scope edit: {name}")
-    return read_knobs(repo), digests
+    return read_knobs(repo, cfg), digests
 
 
 def evaluate(repo, rung, phase):
@@ -107,6 +131,7 @@ def evaluate(repo, rung, phase):
         raise ValueError("candidate and baseline must use the same rollout and training engines")
     if reference is not None and (reference.get("device", "cuda") != device or reference.get("device_ids", ids) != ids):
         raise ValueError("baseline belongs to a different device selection")
+    sampling_reference = reference
     if rung == "probe":
         policy = replace(policy, steps=cfg["probe_steps"])
         reference = summarize(reference["rows"][:policy.steps], policy)
@@ -115,7 +140,7 @@ def evaluate(repo, rung, phase):
     if not initial:
         if git(repo, "rev-parse", "HEAD") != git(target, "rev-parse", "HEAD"):
             raise ValueError("candidate must not commit changes")
-        if not cfg["allow_source_edits"] and knobs == read_knobs(target):
+        if not cfg["allow_source_edits"] and knobs == read_knobs(target, cfg):
             raise ValueError("no change to effective settings")
     trial = Path(tempfile.mkdtemp(dir=run / "trials", prefix=prefix + "-"))
     dump(trial / "settings.json", dict(**metadata, worktree=str(repo), rung=rung, knobs=knobs, files=files))
@@ -125,7 +150,18 @@ def evaluate(repo, rung, phase):
         env.pop(key, None)
     env.update(cfg["inputs"])
     env.update(cfg["workload"])
+    for key in ("VRSI_PROFILE_START", "VRSI_PROFILE_END"):
+        env.pop(key, None)
+    for _, var, _ in NPU_OPTIONS.values():
+        env.pop(var, None)
+    # Give the initial baseline and every challenger the same starting condition.
+    if cfg.get("trial_cache"):
+        env["TRITON_CACHE_DIR"] = str(trial / "triton_cache")
+    env["VRSI_PAIRED_SAMPLING"] = "1" if cfg.get("paired_sampling") else "0"
     import_paths = [str(repo)]
+    if cfg.get("paired_sampling"):
+        from .sglang_plugin import prepare_trial
+        import_paths.extend([str(ROOT), prepare_trial(trial, env, "sampling")])
     if env.get("VRSI_TRAIN_PYTHONPATH"):
         import_paths.append(env["VRSI_TRAIN_PYTHONPATH"])
     env.update(knobs, VRSI_ROLLOUT_BACKEND=backend.name,
@@ -141,6 +177,10 @@ def evaluate(repo, rung, phase):
     if validate_tree(repo, cfg, initial) != (knobs, files):
         raise ValueError("candidate changed during training")
     stats = measure(log, policy)
+    if cfg.get("paired_sampling"):
+        from .seed_plugin import verify_trial
+        answers = int(env["TRAIN_BATCH_SIZE"]) * int(env["ROLLOUT_N"])
+        stats["sampling_digests"] = verify_trial(trial, policy.steps, answers, sampling_reference)
     stats.update(metadata)
     if cfg.get("simulation"):
         stats["simulation"] = True
@@ -154,6 +194,8 @@ def evaluate(repo, rung, phase):
         result.update(accepted=False, primary_score=0.0)
         result["details"]["failed"].append("probe_min_speedup")
     result["details"].update(metadata)
+    result["details"]["reference_tps"] = reference["tokens_per_s"]
+    result["details"]["profile"] = workload_profile(stats, cfg["workload"], policy, knobs)
     result["details"]["log"] = str(log)
     result["details"]["files"] = files
     result["details"]["strategies"] = [k.removeprefix("VRSI_") + "=" + v for k, v in knobs.items()]

@@ -1,0 +1,2 @@
+- name: single_turn_agent
+  _target_: verl_rsi.paired_sampling.PairedSingleTurnAgentLoop

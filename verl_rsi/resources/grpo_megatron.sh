@@ -30,6 +30,15 @@ esac
 
 device=${VRSI_DEVICE:-cuda}
 device_args=()
+npu_probe=0
+for option in VRSI_PAIRED_SAMPLING VRSI_NPU_GRAPH VRSI_NPU_RESIDENT VRSI_NPU_FAST_POLL; do
+    case "${!option:-0}" in
+        0) ;;
+        1) [[ $device == npu && $rollout_backend == sglang ]] || die "NPU probes need Ascend SGLang"
+           npu_probe=1 ;;
+        *) die "$option must be 0 or 1" ;;
+    esac
+done
 case "$device" in
     cuda)
         ids=${CUDA_VISIBLE_DEVICES:?set CUDA_VISIBLE_DEVICES}
@@ -48,8 +57,43 @@ case "$device" in
         mkdir -p "$MEGATRON_CONFIG_LOCK_DIR"
         actor_lr=5e-7
         device_args=(trainer.device=npu actor_rollout_ref.actor.use_torch_compile=false
-                     actor_rollout_ref.ref.use_torch_compile=false actor_rollout_ref.model.use_fused_kernels=false
-                     actor_rollout_ref.rollout.enforce_eager=true)
+                     actor_rollout_ref.ref.use_torch_compile=false actor_rollout_ref.model.use_fused_kernels=false)
+        if (( npu_probe )); then
+            [[ $HV_VERL_VERSION == 0.10.0 ]] || die "NPU probes need veRL v0.10.0"
+        fi
+        if [[ -n ${VRSI_PROFILE_START:-} ]]; then
+            [[ $rollout_backend == sglang && $HV_VERL_VERSION == 0.10.0 ]] || die "profiler needs SGLang and veRL v0.10.0"
+            [[ $VRSI_PROFILE_START =~ ^[1-9][0-9]*$ && ${VRSI_PROFILE_END:-} =~ ^[1-9][0-9]*$ ]] || die "bad profile window"
+            (( VRSI_PROFILE_END > VRSI_PROFILE_START )) || die "empty profile window"
+            device_args+=(global_profiler.tool=npu 'global_profiler.steps=[1]'
+                          'global_profiler.save_path=${oc.env:VERL_RSI_OUTPUT_DIR}/trace'
+                          actor_rollout_ref.rollout.profiler.enable=true
+                          actor_rollout_ref.rollout.profiler.all_ranks=false
+                          'actor_rollout_ref.rollout.profiler.ranks=[0]'
+                          actor_rollout_ref.rollout.profiler.tool_config.npu.discrete=true
+                          actor_rollout_ref.rollout.profiler.tool_config.npu.profile_token_start="$VRSI_PROFILE_START"
+                          actor_rollout_ref.rollout.profiler.tool_config.npu.profile_token_end="$VRSI_PROFILE_END")
+        fi
+        if [[ ${VRSI_PAIRED_SAMPLING:-0} == 1 ]]; then
+            agent_cfg="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/paired_sampling.yaml"
+            device_args+=("actor_rollout_ref.rollout.agent.agent_loop_config_path=$agent_cfg")
+        fi
+        if [[ ${VRSI_NPU_RESIDENT:-0} == 1 ]]; then
+            # Keep allocations, still push fresh weights and flush KV after each actor update.
+            device_args+=(actor_rollout_ref.rollout.free_cache_engine=false)
+        fi
+        if [[ ${VRSI_NPU_FAST_POLL:-0} == 1 ]]; then
+            device_args+=(trainer.v1.sampler.poll_interval=0.2)
+        fi
+        if [[ ${VRSI_NPU_GRAPH:-0} == 1 ]]; then
+            # SGLang 0.5.20 uses the same option names for its Ascend NPUGraphRunner.
+            # Only decode is captured. The cap limits graph shapes, never the workload.
+            device_args+=(actor_rollout_ref.rollout.enforce_eager=false
+                          +actor_rollout_ref.rollout.engine_kwargs.sglang.disable_prefill_cuda_graph=true
+                          +actor_rollout_ref.rollout.engine_kwargs.sglang.cuda_graph_max_bs_decode=32)
+        else
+            device_args+=(actor_rollout_ref.rollout.enforce_eager=true)
+        fi
         if [[ $rollout_backend == sglang ]]; then
             device_args+=(+actor_rollout_ref.rollout.engine_kwargs.sglang.attention_backend=ascend
                           +actor_rollout_ref.rollout.engine_kwargs.sglang.device=npu)

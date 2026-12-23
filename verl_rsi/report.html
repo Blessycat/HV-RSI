@@ -1,0 +1,596 @@
+<!doctype html>
+<!-- HV-RSI standalone report -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-__SCRIPT_HASH__'">
+<title>HV-RSI · GRPO 训练调优报告</title>
+<style>
+:root{--ink:#14293b;--sub:#516778;--line:#dce5eb;--muted:#eff4f7;--base:#536bb6;--trial:#00806b;--red:#b64a31;--page:#f3f6f8;--dark:#122e40}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.58 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(23px,3vw,32px);line-height:1.3;letter-spacing:-.5px}
+h2{font-size:18px;letter-spacing:-.15px}
+h3{font-size:15px;line-height:1.45}
+b,strong,h1,h2,h3{font-weight:650}
+p{color:var(--sub)}
+small,.small,th{font-size:12px;color:var(--sub);font-weight:450}
+code,.mono{font:12px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+.inner,main,footer{max-width:1310px;padding:0 32px;margin:auto}
+header{background:var(--dark);color:white}
+header .inner,.flex,.between,.tools,nav,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header .inner{min-height:62px;justify-content:space-between;padding-block:11px}
+.logo{display:flex;gap:10px;align-items:center;font-size:18px;letter-spacing:.5px}
+.logo svg{width:31px;height:31px}
+.logo span{color:#c1d2de;font-size:13px;font-weight:400;padding-left:13px;border-left:1px solid #526876}
+.tools{gap:8px;min-width:0}
+button,select,.link{background:white;border:1px solid #cbd7de;border-radius:8px;color:var(--ink);min-height:35px;font:inherit;font-size:13px;cursor:pointer;max-width:100%;padding:6px 12px}
+select{padding-right:16px;text-overflow:ellipsis}
+button:hover,select:hover,.link:hover{border-color:#557783;background:#f3f8fa}
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #c39835;outline-offset:3px}
+header select,header button{background:#1e3f55;border-color:#4d6779;color:#fff}
+header select:hover,header button:hover{background:#31516a;border-color:#7b94a5}
+header label{color:#cadeeb}
+header select{max-width:min(57vw,305px)}
+.between{justify-content:space-between}
+.intro{padding:27px 0 21px}
+#meta{margin-top:8px}
+.tag,.badge{font-weight:550;font-size:12px;display:inline-flex;align-items:center;padding:4px 10px;line-height:1.45;border-radius:7px;color:#415f78;background:#e6edf4}
+.good{color:#006954;background:#dff4ec}
+.bad{color:#a43e28;background:#fcece6}
+.warn{color:#80550f;background:#fff2d5}
+.notice{padding:11px 16px;border-radius:9px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:1.15fr repeat(3,1fr);gap:14px}
+.panel,.kpi{background:white;border-radius:14px;border:1px solid var(--line);min-width:0;box-shadow:0 2px 3px #17344903}
+.panel{padding:21px 23px;margin:0 0 17px;scroll-margin-top:15px}
+.kpi{display:flex;flex-direction:column;justify-content:space-between;padding:19px 21px;gap:4px}
+.kpi strong{font-size:clamp(24px,3.1vw,37px);line-height:1.4;letter-spacing:-1px;font-weight:600}
+.kpi span{font-size:13px;color:var(--sub)}
+.kpi:first-child{background:#104d48;color:white;border-color:#104d48}
+.kpi:first-child span,.kpi:first-child small{color:#d3eeeb}
+.kpi:first-child.neutral{background:var(--dark);border-color:var(--dark)}
+nav{gap:19px;overflow:auto;flex-wrap:nowrap;white-space:nowrap;margin:14px 0;padding:3px 0;font-size:13px;color:#3e5e73}
+nav a{padding:5px 0}
+nav a:hover{color:var(--trial);text-decoration:underline;text-underline-offset:5px}
+nav .right{margin-left:auto;display:flex;align-items:center;gap:7px}
+nav select{max-width:280px}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:17px}
+.legend{gap:16px;padding-top:15px;font-size:12px;color:var(--sub)}
+.legend span,.legend label{display:inline-flex;align-items:center;gap:6px}
+.legend label{cursor:pointer;margin-left:auto}
+input{accent-color:var(--trial)}
+.swatch{display:inline-block;width:19px;height:3px;border-radius:5px;background:var(--base)}
+.swatch.green{background:var(--trial)}
+.chart{margin:7px 0 6px;position:relative;min-height:245px}
+.chart svg{display:block;width:100%;height:257px;touch-action:pan-y}
+svg text{font:11px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans CJK SC",sans-serif;fill:var(--sub)}
+#readout{display:flex;align-items:center;flex-wrap:wrap;gap:9px 19px;background:#f5f8fa;border-radius:8px;min-height:39px;padding:7px 12px;font-size:13px}
+.inkBase{color:var(--base)}
+.inkTrial,.pos{color:var(--trial)}
+.neg{color:var(--red)}
+.empty{padding:25px 0;font-size:13px;color:var(--sub)}
+.phase{margin:15px 0}
+.phaseTitle{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.bar{height:6px;background:var(--base);border-radius:0 4px 4px 0}
+.bar.alt{background:var(--trial);margin-top:3px}
+.bars{margin:6px 0 4px}
+.note{border-top:1px solid var(--line);margin-top:15px;padding-top:12px;font-size:12px;color:var(--sub)}
+.tablewrap{overflow:auto;margin-top:12px;padding-bottom:2px}
+table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+th,td{padding:10px 12px;text-align:right;border-bottom:1px solid #e9eef2}
+th{text-align:right;background:#f4f7f9;line-height:1.8}
+th:first-child,td:first-child{text-align:left}
+tr:last-child td{border:none}
+tr.selected td{background:#eff8f6}
+tr.warm td{color:#6d7c86;background:#f8f9fb}
+td.wrap{white-space:normal;text-align:left;min-width:170px;max-width:350px;overflow-wrap:anywhere}
+td button{min-height:28px;padding:3px 9px;font-size:12px}
+details{margin-top:15px}
+summary{cursor:pointer;color:var(--sub);font-size:13px}
+.flow{margin-top:20px}
+.task{display:grid;grid-template-columns:145px 1fr 74px 75px;align-items:center;gap:12px;margin:10px 0;font-size:13px}
+.task .lane{position:relative;height:17px;border-radius:4px;background:repeating-linear-gradient(to right,#e3e9ef 0,#e3e9ef 1px,#f5f8fa 1px,#f5f8fa 25%)}
+.task .segment{position:absolute;height:100%;background:#536bb6;border-radius:4px}
+.task .segment.measure{background:var(--trial)}
+.task .segment.stop{background:#cf8066}
+.task .duration{text-align:right}
+.pace{display:grid;grid-template-columns:minmax(170px,1.8fr) minmax(160px,3fr) 68px 85px;gap:12px;align-items:center;margin:9px 0}
+.pace button{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 9px;min-height:30px}
+.pace .lane{height:12px;position:relative;background:#f1f5f7;border-radius:4px}
+.pace .lane i{position:absolute;height:20px;width:1px;top:-4px;background:#43576b}
+.pace .lane b{display:block;height:100%;background:var(--base);border-radius:4px}
+.pace .lane b.rejected{background:#cf8066}
+.pace .lane b.verified{background:var(--trial)}
+.pace .paceValue{text-align:right}
+.pace .badge{justify-content:center}
+#progression{margin:12px 0 20px}
+.axis{display:flex;justify-content:space-between;color:var(--sub);font-size:11px}
+#profiles .traceGrid{margin-top:15px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.traceCell{padding:16px;background:#f5f8fa;border-radius:10px;min-width:0}
+.traceCell b{display:block;margin:3px 0;font-size:24px}
+footer{color:var(--sub);font-size:12px;padding-block:8px 32px;line-height:1.9}
+@media(max-width:970px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.inner,main,footer{padding-inline:20px}.kpi{padding:15px 18px}nav{flex-wrap:wrap;gap:8px 16px}nav .right{margin-left:0}}
+@media(max-width:620px){
+.inner,main,footer{padding-inline:13px}
+header .inner{gap:9px}
+header .tools{width:100%;gap:7px}
+header select{max-width:calc(100% - 132px);flex:auto}
+.intro{padding:20px 0 15px}
+.stats{gap:8px}
+.kpi{padding:12px 11px;gap:2px}
+.kpi strong{font-size:24px}
+.kpi small{font-size:11px}
+.panel{padding:15px 13px;border-radius:12px}
+h2{font-size:16px}
+.task{grid-template-columns:87px 1fr 53px 42px;gap:5px;font-size:11px}
+.task .badge{font-size:10px;padding:3px 4px}
+nav{font-size:12px;gap:5px 13px}
+nav .right{width:100%;margin-top:6px}
+nav select{max-width:78%;flex:auto}
+.pace{grid-template-columns:1fr 65px 72px;gap:6px}
+.pace button{grid-column:1/-1}
+.pace .badge{font-size:11px;padding-inline:3px}
+.legend{gap:9px}
+#profiles .traceGrid{grid-template-columns:1fr}
+#readout{font-size:12px;gap:4px 10px}
+.chart svg{height:240px}
+.chart{min-height:240px}
+}
+@media print{body{background:white}header{background:white;color:var(--ink)}.panel,.kpi{break-inside:avoid;box-shadow:none}button,nav,header .tools{display:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.grid{grid-template-columns:1fr}.tablewrap{overflow:visible}td,th{white-space:normal;padding:4px;font-size:10px}}
+</style>
+</head>
+<body>
+<header><div class="inner">
+<div class="logo"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="#6be3bf" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" d="M4 24L12 13L20 21L31 6M23 6H31V14"/><path fill="none" stroke="#b6cdda" stroke-width="3" stroke-linecap="round" d="M5 30H30"/></svg><b>HV-RSI</b><span>离线实验报告</span></div>
+<div class="tools"><label for="campaign">实验</label><select id="campaign"></select><button type="button" id="print">打印报告</button></div>
+</div></header>
+<main>
+<div class="intro"><div class="between"><h1>GRPO 训练调优</h1><span class="badge" id="verdict"></span></div><p id="meta"></p></div>
+<div id="notice" class="notice warn" role="note" hidden></div>
+<div class="stats" id="stats"></div>
+<nav aria-label="报告章节">
+<a href="#performance">训练曲线</a><a href="#trials">优化过程</a><a href="#quality">数值核验</a><a id="profLink" href="#profiles">设备采集</a><a href="#dag">执行时间线</a><a id="moreLink" href="#all">全部实验</a>
+<div class="right"><label for="trial">对照试验</label><select id="trial"></select></div>
+</nav>
+<div class="grid" id="performance">
+<section class="panel"><div class="between"><h2>逐步对照</h2><select id="metric" aria-label="训练指标"></select></div>
+<div class="legend"><span><i class="swatch"></i>基线</span><span id="trialLegend"><i class="swatch green"></i>所选试验</span><label><input type="checkbox" id="warmup" checked>显示预热</label></div>
+<div id="plot" class="chart" tabindex="0" role="group" aria-label="训练曲线，使用方向键选择训练步"></div>
+<div id="readout" aria-live="polite"></div>
+<p id="window" class="note"></p></section>
+<section class="panel"><div class="between"><h2>阶段耗时</h2><small>均值 · 秒 / 步</small></div><div id="phases"></div><p id="phaseNote" class="note"></p></section>
+</div>
+<section id="trials" class="panel"><div class="between"><h2>优化过程</h2><small id="count"></small></div><div id="trialTable"></div><p class="note" id="trialNote"></p><div id="rounds"></div></section>
+<section id="quality" class="panel"><div class="between"><h2>数值核验</h2><span id="qualityLabel" class="small"></span></div><div id="checks"></div><details><summary>查看每步实测值</summary><div id="raw"></div></details></section>
+<section class="panel" id="profiles" hidden><div class="between"><h2>独立诊断 · CANN</h2><span class="tag warn">未计入加速比</span></div><div id="trace"></div></section>
+<section class="panel" id="dag"><div class="between"><h2>执行时间线</h2><select id="round" aria-label="工作流轮次"></select></div><div id="timeline"></div></section>
+<section id="all" class="panel" hidden><h2>全部实验</h2><div id="progression"></div><div id="allTable"></div><p class="note">每个实验独立计算自己的基线和验收结果。选中任一实验即可查看其完整过程。</p></section>
+<noscript>请使用支持 JavaScript 的浏览器打开这个离线文件。</noscript>
+</main>
+<footer>HV-RSI · 单文件快照，无需连接服务器。吞吐按计时区间内全机 token 总数除以训练步总秒数计算，包含生成、策略更新和权重同步。预热步仍参与数值核验。<br>图表只使用快照中已有的记录，缺失值以长划线表示。结果适用于所示实验窗口，无法据此判断长期收敛表现。</footer>
+<script type="application/json" id="evidence">__REPORT_DATA__</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const {campaigns,profiles}=JSON.parse(el("evidence").textContent);
+const finite=Number.isFinite;
+const fmt=(n,d=2)=>finite(n)?n.toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
+const ratio=n=>finite(n)?fmt(n,3)+"×":"—";
+const pct=n=>finite(n)?fmt(100*n,1)+"%":"—";
+const gain=n=>finite(n)?(n>1?"+":"")+pct(n-1):"—";
+const mean=ns=>ns.length&&ns.every(finite)?ns.reduce((x,y)=>x+y,0)/ns.length:null;
+const color=n=>!finite(n)||n===0?"":n>0?"pos":"neg";
+const labelMap={baseline:"基线",probe:"筛选",full:"完整复验"};
+const statusMap={running:"运行中",paused:"已暂停",completed:"已完成",failed:"执行失败",stopped:"已停止",pending:"等待中",baseline:"仅基线",initializing:"初始化"};
+const nodeMap={plan_root:"规划",explore_0:"生成侧探索",explore_1:"训练侧探索",probe_0:"生成侧筛选",probe_1:"训练侧筛选",merge_mvcc:"合并候选",verify_full:"完整复验",evolve_dag:"工作流调整"};
+const stageMap={gen:"生成",update_weights:"权重同步",update_actor:"策略更新",ref:"参考模型",old_log_prob:"旧策略对数概率",adv:"优势估计",reward:"奖励计算",switch_to_rollout:"切至推理",switch_to_trainer:"切至训练"};
+const fieldMap={VRSI_NPU_GRAPH:"解码图回放",VRSI_NPU_RESIDENT:"推理显存常驻",VRSI_NPU_FAST_POLL:"200 ms 轮询",
+ VRSI_MEMORY:"显存比例",VRSI_MAX_SEQS:"最大并发",VRSI_ACTOR_TOKENS:"策略 token 预算",VRSI_LOGPROB_TOKENS:"对数概率 token 预算"};
+const ruleMap={loss_tol:"策略损失绝对差",reward_drop:"平均奖励下降",kl_tol:"KL 损失绝对差",token_drift:"计时区间 token 偏差",probe_min_speedup:"最低筛选倍数"};
+const metricMap={rate:["全机吞吐 · token/s",1],step_time_s:["每步耗时 · s",2],tokens:["全机 token 数",0],gen:["生成耗时 · s",2],
+ update_weights:["权重同步 · s",2],update_actor:["策略更新 · s",2],loss:["PG 损失",5],reward:["平均奖励",5],kl:["KL 损失",7],
+ response_length:["平均回答长度",2],gen_ms_per_token:["每 token 生成耗时 · ms",3],grad_norm:["梯度范数",4],
+ memory_reserved_gb:["预留显存峰值 · GB",2],throughput:["单卡吞吐 · token/s",1]};
+function node(tag,txt,cls){
+  const n=document.createElement(tag);
+  if(txt!=null)n.textContent=String(txt);
+  if(cls)n.className=cls;
+  return n;
+}
+function write(id,val){el(id).textContent=val}
+function select(id,entries,key){
+  const dom=el(id); dom.replaceChildren();
+  for(const [v,t] of entries)dom.add(new Option(t,String(v)));
+  if(entries.some(([v])=>String(v)===String(key)))dom.value=String(key);
+  dom.disabled=entries.length<2;
+}
+function table(head,rows){
+  const outer=node("div",null,"tablewrap"),t=node("table"),header=t.createTHead().insertRow(),body=t.createTBody();
+  head.forEach(x=>header.append(node("th",x)));
+  rows.forEach(row=>{
+    const r=body.insertRow();
+    if(row.cls)r.className=row.cls;
+    row.forEach(v=>{
+      const c=r.insertCell();
+      if(v instanceof Node)c.append(v);
+      else if(Array.isArray(v)){c.textContent=v[0];c.className=v[1]}
+      else c.textContent=v??"—";
+    });
+  });
+  outer.append(t);return outer;
+}
+function button(text,cb){const b=node("button",text);b.type="button";b.onclick=cb;return b}
+function badge(t){
+  const ok=t.accepted;
+  return node("span",ok===true?"通过":ok===false?"未通过":"未完成","badge "+(ok===true?"good":ok===false?"bad":""));
+}
+function title(t){
+  if(!t)return "暂无记录";
+  if(t.kind==="baseline")return "基线";
+  const branch=t.kind==="probe"&&t.branch?" · "+(t.branch==="branch_0"?"生成侧":t.branch==="branch_1"?"训练侧":t.branch):"";
+  return (t.step?"第 "+t.step+" 轮 · ":"")+labelMap[t.kind]+branch;
+}
+function difference(t,a){
+  if(!a||t===a)return "原始配置";
+  const changed=[];
+  for(const [k,v] of Object.entries(t.knobs)){
+    const before=a.knobs[k];
+    if(before===v)continue;
+    changed.push((fieldMap[k]||k)+" "+(k.startsWith("VRSI_NPU_")?(v?"开启":"关闭"):(before??"—")+" → "+v));
+  }
+  return changed.join("，")||"未记录配置差异";
+}
+function verified(c){
+  const s=c.summary;
+  if(!s.improved||!(s.speedup>1)||s.status==="failed")return null;
+  return c.trials.find(t=>t.kind==="full"&&t.accepted===true&&t.rows.length===s.policy.steps&&
+    finite(t.speedup)&&Math.abs(t.speedup-s.speedup)<1e-6&&c.rounds.some(r=>r.step===t.step&&r.improved));
+}
+function campaignTitle(c){
+  const s=c.summary, v=verified(c), complete=c.trials.filter(t=>t.kind!=="baseline");
+  const mode=s.simulation?"模拟":s.agent==="grid"?"网格验证":!complete.length?"基线":s.agent==="openai"?"智能体探索":"调优";
+  const active=Object.entries(complete[0]?.knobs||{}).filter(([key,val])=>key.startsWith("VRSI_NPU_")&&val===1);
+  const focus=active.length===1?fieldMap[active[0][0]]:active.length>1?"组合优化":mode;
+  return (s.paired_sampling?"配对 · ":"")+(s.status==="failed"?"中断":focus)+" · "+s.run_id+(v?" · "+ratio(v.speedup):"");
+}
+let data,base,trial,policy,warm,reference,windowRows,selectedStep,layout;
+function chooseCampaign(){
+  data=campaigns[Number(el("campaign").value)]||campaigns[0];
+  const s=data.summary, win=verified(data), trials=data.trials;
+  base=trials.find(t=>t.kind==="baseline");
+  policy=s.policy;warm=Number.isInteger(policy.warmup)&&policy.warmup>=0?policy.warmup:0;
+  const candidates=trials.filter(t=>t.kind!=="baseline");
+  const fallback=win||candidates.filter(t=>t.rows.length).at(-1)||candidates.at(-1)||base;
+  const visible=candidates.length?candidates:trials;
+  select("trial",visible.map(t=>[t.id,title(t)+" · "+(t.accepted===false?"未通过":ratio(t.speedup))]),fallback?.id);
+  select("round",data.workflow.map((r,i)=>[i,"第 "+r.step+" 轮"]),Math.max(0,data.workflow.length-1));
+  el("round").hidden=!data.workflow.length;
+  const verdict=el("verdict");
+  verdict.textContent=s.simulation?"模拟数据":win?"完整复验通过":s.status==="completed"&&candidates.length?"未获得已验证提升":!candidates.length&&base?.accepted?"仅基线":statusMap[s.status]||"未完成";
+  verdict.className="badge "+(s.simulation?"warn":win?"good":s.status==="failed"?"bad":"");
+  const w=s.workload;
+  const description=[s.run_id,policy.devices?policy.devices+" × "+(s.device==="npu"?"昇腾 NPU":"GPU"):null,
+    s.rollout_backend==="sglang"?"SGLang":s.rollout_backend==="vllm"?"vLLM":null,s.training_backend?"Megatron":null,
+    w.TRAIN_BATCH_SIZE&&w.ROLLOUT_N?w.TRAIN_BATCH_SIZE+" 条提示 × "+w.ROLLOUT_N+" 个回答":null,
+    policy.steps?policy.steps+" 步，含 "+warm+" 步预热":null,s.paired_sampling?"按请求配对采样":null];
+  write("meta",description.filter(Boolean).join("　/　"));
+  const notices=[];
+  if(s.simulation)notices.push(s.simulation_notice);
+  if(s.status==="failed")notices.push("实验中断，以下仅展示已有记录。");
+  if(base?.rows.length&&base.rows.every(r=>r.reward===0))notices.push("基线奖励全部为零，请检查答案和奖励格式。");
+  el("notice").hidden=!notices.length;write("notice",notices.join(" "));
+  const referenceTps=s.baseline_tps||base?.tokens_per_s;
+  const newTps=win?.tokens_per_s;
+  const kpis=[
+    [s.simulation?"演示吞吐变化":"已验证吞吐提升",win?gain(win.speedup):"—",win?ratio(win.speedup)+" · 与完整基线对比":"需通过完整复验并超过基线"],
+    ["基线吞吐",fmt(referenceTps),"全机 token/s"],
+    ["复验后最佳吞吐",fmt(newTps),win?"全机 token/s":"尚无通过的提速方案"],
+    ["每步耗时",win?fmt(win.step_time_s)+" s":finite(base?.step_time_s)?fmt(base.step_time_s)+" s":"—",
+     win?"基线 "+fmt(base?.step_time_s)+" s · "+(base?.step_time_s>=win.step_time_s?"减少 ":"增加 ")+fmt(Math.abs(base?.step_time_s-win.step_time_s))+" s":"基线计时步均值"]
+  ];
+  el("stats").replaceChildren(...kpis.map(([name,val,note],i)=>{
+    const b=node("article",null,"kpi"+(!i&&!win?" neutral":""));
+    b.append(node("span",name),node("strong",val),node("small",note));return b;
+  }));
+  renderFlow();chooseTrial();renderAll();
+}
+function chooseTrial(){
+  trial=data.trials.find(t=>t.id===el("trial").value)||base;
+  const rows=trial?.rows||[];
+  reference=(base?.rows||[]).slice(0,trial?.kind==="probe"?(rows.length||data.summary.probe_steps):undefined);
+  windowRows=trial===base?[]:rows;
+  const available=Object.entries(metricMap).filter(([k])=>k==="rate"||[...reference,...windowRows].some(r=>finite(r[k])));
+  select("metric",available.map(([k,[txt]])=>[k,txt]),el("metric").value||"rate");
+  el("trialLegend").hidden=!windowRows.length;
+  el("warmup").disabled=!warm;
+  selectedStep=null;
+  renderTable();renderChecks();plot();stages();
+}
+function renderTable(){
+  const rows=data.trials.map(t=>{
+    const why=t.failed.map(k=>ruleMap[k]);if(t.other_veto)why.push("其他验收未通过");
+    const r=[button(title(t),()=>{if(t!==base){el("trial").value=t.id;chooseTrial()}el("performance").scrollIntoView({block:"start"})}),
+      [difference(t,base),"wrap"],t.rows.length||"—",fmt(t.tokens,0),fmt(t.eval_wall_s,1),fmt(t.reference_tps),fmt(t.tokens_per_s),
+      [ratio(t.speedup),color(t.speedup-1)],badge(t),[why.join("、")||(t===verified(data)?"已采纳":t.kind==="probe"&&t.accepted?"进入合并":"—"),"wrap"]];
+    if(t===base)r[0]="基线";
+    if(t===trial)r.cls="selected";return r;
+  });
+  write("count",data.rounds.length+" 轮 · "+Math.max(0,rows.length-(base?1:0))+" 次候选试验");
+  el("trialTable").replaceChildren(rows.length?table(["试验","配置变化","总步数","计时 token","进程用时 s","同窗基线","全机 token/s","吞吐倍数","验收","结论 / 拒收项"],rows):node("p","暂无试验记录","empty"));
+  write("trialNote","筛选仅与基线等长前缀比较。进程用时包含初始化和预热，吞吐只计算计时步。"+(data.summary.trial_cache?"每次试验均使用独立的 Triton 缓存目录。":""));
+  el("rounds").replaceChildren();
+  if(data.rounds.length>1){
+    el("rounds").append(node("h3","各轮复验"),table(["轮次","吞吐倍数","历史最佳","复验状态","工作流版本"],
+      data.rounds.map(r=>[r.step,ratio(r.speedup),ratio(r.best_speedup),r.skipped?"跳过":r.improved?"已采纳":r.accepted?"通过":"未通过",r.workflow_version])));
+  }
+}
+function metricValue(r,key){
+  if(!r)return null;
+  if(key==="rate")return r.step_time_s>0?r.tokens/r.step_time_s:null;
+  return r[key];
+}
+function svg(tag,attrs,value){
+  const n=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));
+  if(value!=null)n.textContent=value;
+  return n;
+}
+function plot(){
+  const dom=el("plot"),key=el("metric").value||"rate",digits=metricMap[key][1];
+  const n=Math.max(reference.length,windowRows.length),start=el("warmup").checked?0:warm;
+  const values=[reference,windowRows].map(rr=>rr.map(row=>metricValue(row,key)));
+  const ys=values.flatMap(series=>series.slice(start).filter(finite));
+  dom.replaceChildren();el("readout").replaceChildren();layout=null;
+  const measured=Math.max(0,n-warm);
+  write("window","预热 "+warm+" 步 · 计时 "+measured+" 步。"+(trial?.kind==="probe"?"基线也截取前 "+n+" 步。":"")+
+    (trial?.reference_tps?"同窗基线 "+fmt(trial.reference_tps)+" token/s。":"")+"移动指针或使用方向键查看单步值。");
+  if(!ys.length||start>=n){dom.append(node("p","当前窗口没有此指标","empty"));return}
+  const w=Math.max(255,dom.clientWidth),h=dom.clientHeight||249;
+  let lo=Math.min(...ys),hi=Math.max(...ys);
+  const pad=(hi-lo)*.13||Math.max(Math.abs(hi)*.1,.001);
+  lo=lo>=0?Math.max(0,lo-pad):lo-pad;hi+=pad;
+  const ticks=4,decimals=Math.min(8,Math.max(0,Math.ceil(-Math.log10((hi-lo)/ticks))+1));
+  const labels=Array.from({length:ticks+1},(_,i)=>fmt(lo+(hi-lo)*i/ticks,decimals));
+  const left=Math.max(37,Math.max(...labels.map(l=>l.length))*7+11),right=w-14,top=20,bottom=h-29;
+  const dx=(right-left)/Math.max(1,n-1-start);
+  const x=i=>n-start===1?(left+right)/2:left+(i-start)*dx;
+  const y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+  const layer=svg("svg",{width:w,height:h,viewBox:"0 0 "+w+" "+h,"aria-label":metricMap[key][0],role:"img"});
+  if(warm>start){
+    const bound=warm>=n?right:Math.min(right,x(warm)-dx/2);
+    layer.append(svg("rect",{x:left,y:top,width:Math.max(0,bound-left),height:bottom-top,fill:"#eef1f7"}));
+    if(bound-left>=32)layer.append(svg("text",{x:(left+bound)/2,y:13,"text-anchor":"middle"},"预热"));
+  }
+  labels.forEach((txt,i)=>{
+    const yy=bottom-(bottom-top)*i/ticks;
+    layer.append(svg("line",{x1:left,x2:right,y1:yy,y2:yy,stroke:"#d9e3e8","stroke-dasharray":"3 4"}),
+                 svg("text",{x:left-8,y:yy+4,"text-anchor":"end"},txt));
+  });
+  if(lo<0&&hi>0)layer.append(svg("line",{x1:left,x2:right,y1:y(0),y2:y(0),stroke:"#b4c5d0"}));
+  const stride=Math.max(1,Math.ceil((n-start)*35/(right-left)));
+  for(let i=start;i<n;i++){
+    if((i-start)%stride===0||i===n-1&&stride===1)
+      layer.append(svg("text",{x:x(i),y:bottom+19,"text-anchor":"middle"},"#"+(i+1)));
+  }
+  values.forEach((series,j)=>{
+    const col=j?"#00806b":"#536bb6";
+    let points="",move=true;
+    const dots=[];
+    for(let i=start;i<series.length;i++){
+      if(!finite(series[i])){move=true;continue}
+      points+=(move?"M":"L")+x(i)+" "+y(series[i])+" ";move=false;
+      if(n-start<=50)dots.push(svg("circle",{cx:x(i),cy:y(series[i]),r:3.6,fill:col,stroke:"white","stroke-width":1.5}));
+    }
+    if(points)layer.append(svg("path",{d:points,fill:"none",stroke:col,"stroke-linejoin":"round","stroke-linecap":"round","stroke-width":2.5}),...dots);
+  });
+  const cursor=svg("g",{});layer.append(cursor);dom.append(layer);
+  layout={start,n,x,dx,values,cursor,top,bottom,y,digits};
+  highlight(selectedStep??n-1);
+}
+function highlight(index){
+  if(!layout)return;
+  const {start,n,x,values,cursor,top,bottom,y,digits}=layout;
+  const i=Math.min(n-1,Math.max(start,index));selectedStep=i;
+  cursor.replaceChildren(svg("line",{x1:x(i),x2:x(i),y1:top,y2:bottom,stroke:"#889ca8","stroke-dasharray":"4 4"}));
+  const info=el("readout");info.replaceChildren(node("b","第 "+(i+1)+" 步"+(i<warm?" · 预热":"")));
+  values.forEach((series,j)=>{
+    if(!series.length)return;
+    const v=series[i];
+    info.append(node("span",(j?"试验 ":"基线 ")+fmt(v,digits),j?"inkTrial":"inkBase"));
+    if(finite(v))cursor.append(svg("circle",{cx:x(i),cy:y(v),r:5,fill:j?"#00806b":"#536bb6",stroke:"#fff","stroke-width":2}));
+  });
+}
+el("plot").onpointermove=e=>{
+  if(layout)highlight(layout.start+Math.round((e.clientX-el("plot").getBoundingClientRect().left-layout.x(layout.start))/layout.dx));
+};
+el("plot").onkeydown=e=>{
+  if(layout&&["ArrowLeft","ArrowRight","Home","End"].includes(e.key)){
+    e.preventDefault();highlight(e.key==="Home"?0:e.key==="End"?layout.n-1:selectedStep+(e.key==="ArrowLeft"?-1:1));
+  }
+};
+function stages(){
+  const panel=el("phases");panel.replaceChildren();
+  const avg=(rows,key,t)=>{
+    const v=mean(rows.slice(warm).map(r=>r[key==="reward"?"reward_time_s":key]));
+    return finite(v)?v:rows.length===t?.rows.length?t.phase_seconds[key]:null;
+  };
+  const dataRows=Object.entries(stageMap).map(([k,label])=>[label,avg(reference,k,base),avg(windowRows,k,trial)])
+    .filter(([,a,b])=>finite(a)||finite(b)).sort((p,q)=>Math.max(q[1]||0,q[2]||0)-Math.max(p[1]||0,p[2]||0));
+  const max=Math.max(.0001,...dataRows.flatMap(r=>r.slice(1).filter(finite)));
+  const makeStage=([name,a,b])=>{
+    const row=node("div",null,"phase"),head=node("div",null,"phaseTitle"),bars=node("div",null,"bars");
+    head.append(node("b",name),node("span",fmt(a)+(windowRows.length?" → "+fmt(b):"")));
+    [a,b].forEach((v,i)=>{
+      if(!finite(v))return;
+      const bar=node("div",null,"bar"+(i?" alt":""));bar.style.width=Math.max(0,100*v/max)+"%";bars.append(bar);
+    });
+    row.append(head,bars);return row;
+  };
+  if(!dataRows.length)panel.append(node("p","当前窗口没有阶段计时","empty"));
+  panel.append(...dataRows.slice(0,5).map(makeStage));
+  if(dataRows.length>5){
+    const d=node("details");d.append(node("summary","其余 "+(dataRows.length-5)+" 个阶段"),...dataRows.slice(5).map(makeStage));panel.append(d);
+  }
+  const deltas=dataRows.filter(([,a,b])=>finite(a)&&finite(b)).map(([n,a,b])=>[n,a-b]).sort((a,b)=>b[1]-a[1]);
+  const msg=deltas.length&&deltas[0][1]>0?deltas[0][0]+"节省最多，平均每步缩短 "+fmt(deltas[0][1])+" 秒。":"";
+  write("phaseNote",msg+"仅统计计时步，阶段计时可能重叠。");
+}
+function renderChecks(){
+  const root=el("checks"),raw=el("raw");raw.replaceChildren();root.replaceChildren();
+  write("qualityLabel",title(trial));
+  const compare=windowRows.length&&windowRows.length===reference.length;
+  if(!compare)root.append(node("p","请查看完整的候选和对应基线后再判断差异。","empty"));
+  else{
+    const checks=[];
+    for(const [k,prop] of Object.entries({loss_tol:"loss",reward_drop:"reward",kl_tol:"kl",token_drift:"tokens"})){
+      const vals=windowRows.map((r,i)=>[reference[i]?.[prop],r[prop]]);
+      let worst=null,delta=null;
+      if(vals.length&&vals.every(pair=>pair.every(finite))){
+        if(k==="token_drift"){
+          const pairs=vals.slice(warm),total=j=>pairs.reduce((sum,p)=>sum+p[j],0);
+          if(total(0)>0)delta=Math.abs(total(1)/total(0)-1);
+        }else{
+          const errors=vals.map(([a,b])=>k==="reward_drop"?Math.max(0,a-b):Math.abs(a-b));
+          delta=Math.max(...errors);if(delta>0)worst=errors.indexOf(delta)+1;
+        }
+      }
+      const limit=policy[k],observed=trial.errors[k]??delta;
+      const ok=finite(limit)&&finite(observed)?observed<=limit+1e-12:null;
+      const f=v=>k==="token_drift"?pct(v):fmt(v,k==="kl_tol"?7:5);
+      checks.push([ruleMap[k],k==="token_drift"?"计时区间合计":worst?"第 "+worst+" 步"+(worst<=warm?" · 预热":""):"—",f(observed),f(limit),
+                   ok===null?"—":node("span",ok?"通过":"超限","badge "+(ok?"good":"bad"))]);
+    }
+    root.append(table(["检验项","最大差异位置","实测偏差","允许上限","结果"],checks));
+    const w=data.summary.workload,answers=w.TRAIN_BATCH_SIZE*w.ROLLOUT_N;
+    const totals=rows=>{
+      const measured=rows.slice(warm),resp=mean(measured.map(r=>r.response_length));
+      const time=mean(measured.map(r=>r.step_time_s));
+      if(!finite(answers)||!finite(resp)||!finite(time)||!measured.length||time<=0)return null;
+      return [resp*answers*measured.length,resp*answers/time];
+    };
+    const a=totals(reference),b=totals(windowRows);
+    if(a&&b)root.append(node("p","按平均回答长度折算，计时步共生成 "+fmt(a[0],0)+" → "+fmt(b[0],0)+
+      " 个回答 token。按完整步耗时计算，回答吞吐为 "+fmt(a[1])+" → "+fmt(b[1])+" token/s。","note"));
+    if(data.summary.paired_sampling&&trial.kind!=="baseline"){
+      const matched=trial.paired_steps===windowRows.length;
+      root.append(node("p",matched?trial.paired_steps+" 步的请求种子集合均与对应基线匹配。配对仍可能有浮点偏差。":
+        "缺少完整的逐步种子匹配证据。","note"));
+    }
+    if(trial.other_veto||trial.failed.includes("probe_min_speedup"))
+      root.append(node("p",trial.other_veto?"附加验收未通过。":"未达到最低筛选倍数 "+ratio(data.summary.probe_min_speedup)+"。","note"));
+  }
+  const rows=[];
+  for(let i=0;i<Math.max(reference.length,windowRows.length);i++){
+    [reference,windowRows].forEach((series,j)=>{
+      const r=series[i];if(!r)return;
+      const row=[(i+1)+(i<warm?" · 预热":""),j?"试验":"基线",fmt(r.tokens,0),fmt(r.step_time_s,3),
+        fmt(metricValue(r,"rate")),fmt(r.gen,3),fmt(r.update_weights,3),fmt(r.loss,6),fmt(r.reward,5),fmt(r.kl,8),fmt(r.grad_norm,4)];
+      if(i<warm)row.cls="warm";rows.push(row);
+    });
+  }
+  raw.append(table(["训练步","组别","token 数","秒 / 步","token/s","生成 s","同步 s","PG 损失","平均奖励","KL 损失","梯度范数"],rows));
+}
+function renderFlow(){
+  const root=el("timeline"),step=data.workflow[Number(el("round").value)];
+  root.replaceChildren();
+  const tasks=(step?.nodes||[]).filter(t=>finite(t.duration_s)&&t.duration_s>=0&&finite(t.start_offset_s)&&t.start_offset_s>=0);
+  if(!tasks.length){root.append(node("p","该实验没有记录搜索时间线。","empty"));return}
+  const span=Math.max(...tasks.map(t=>t.start_offset_s+t.duration_s),.000001);
+  const flow=node("div",null,"flow");
+  const axis=node("div",null,"task"),ticks=node("div",null,"axis");
+  for(const f of [0,.25,.5,.75,1])ticks.append(node("span",fmt(f*span,span<4?2:0)));
+  axis.append(node("small","距轮次开始 · 秒"),ticks,node("small","耗时"),node("small","状态"));flow.append(axis);
+  const names={ok:"完成",completed:"完成",preempted:"拒收",failed:"失败",skipped:"跳过",rejected:"拒收",pending:"等待",running:"执行中"};
+  for(const t of tasks){
+    const row=node("div",null,"task"),track=node("div",null,"lane");
+    const stop=["preempted","failed","rejected"].includes(t.status);
+    const mark=node("div",null,"segment"+(stop?" stop":t.gpus_requested?" measure":""));
+    mark.style.left=100*t.start_offset_s/span+"%";mark.style.width=100*t.duration_s/span+"%";
+    if(t.duration_s>0)mark.style.minWidth="2px";
+    track.title=t.id+" · "+fmt(t.start_offset_s)+"–"+fmt(t.start_offset_s+t.duration_s)+" s";
+    track.append(mark);row.append(node("span",nodeMap[t.id]||t.id),track,
+      node("span",t.duration_s>0&&t.duration_s<.01?"<0.01 s":fmt(t.duration_s)+" s","duration"),
+      node("span",names[t.status]||"—","badge"+(stop?" bad":t.status==="ok"?" good":"")));
+    flow.append(row);
+  }
+  const m=data.memory;
+  root.append(flow,node("p","本轮搜索历时 "+fmt(span)+" 秒，含进程启动和预热，不含首次基线。全程经验检索 "+m.queries+" 次，引用 "+m.citations+" 次，写入 "+m.writes+" 次。","note"));
+}
+function renderProfiles(){
+  const keys=["base","candidate"].filter(k=>profiles[k]);
+  el("profLink").hidden=el("profiles").hidden=keys.length===0;
+  if(!keys.length)return;
+  const holder=el("trace"),grid=node("div",null,"traceGrid"),rows=[];holder.replaceChildren();
+  keys.forEach(k=>{
+    const {trace:t,steps,knobs}=profiles[k];
+    const flags=Object.entries(knobs||{}).filter(([key,v])=>key.startsWith("VRSI_NPU_")&&v===1).map(([key])=>fieldMap[key]);
+    const name=k==="base"?"基线采集":flags.join(" + ")||"候选采集";
+    const box=node("div",null,"traceCell");
+    const scope=t.forward_count?t.forward_count+" 次解码前向":"请求采集 "+t.requested_forwards+" 次前向";
+    box.append(node("h3",name+" · "+scope),
+      node("b",fmt(t.kernel_span_ms,2)+" ms"),node("p","首尾计算核跨度 · 核执行区间覆盖 "+pct(t.coverage)),
+      node("small",fmt(t.device_kernels,0)+" 个计算核，去重后 "+fmt(t.kernel_union_ms,2)+" ms · 起止批量 "+(t.first_batch??"—")+" / "+(t.last_batch??"—")));
+    if(finite(t.launch_calls)&&finite(t.replay_calls))
+      box.append(node("p","普通下发 "+fmt(t.launch_calls,0)+" 次 · 图执行 "+fmt(t.replay_calls,0)+" 次","small"));
+    grid.append(box);
+    steps.forEach(r=>rows.push([name,fmt(r.step,0)+(r.profiled?" · 采集":""),fmt(r.peak,0)+" / "+fmt(r.cap,0),
+      fmt(r.waiting_max,0),pct(r.tiny_batch_share),r.median_gaps_ms.map(v=>fmt(v)).join(" / ")||"—",
+      fmt(r.actor_microbatches,0),fmt(r.sampling_s),fmt(r.sleep_s),fmt(r.weights_s)]));
+  });
+  holder.append(grid,node("p","独立采集对照在所有实验页共享。覆盖率只表示该窗口内计算核执行区间的并集占比，不能代表整机利用率。采集会扰动计时。","note"));
+  if(rows.length){
+    const d=node("details");d.append(node("summary","查看调度和每步诊断数据"),table(
+      ["组别","步","峰值批量 / 上限","观察到的最大排队数","批量 ≤ 4 占比","各卡前向间隔中位数 ms","策略微批数","采样 s","释放 s","同步 s"],rows));
+    holder.append(d);
+  }
+}
+function renderAll(){
+  el("moreLink").hidden=el("all").hidden=campaigns.length<2;
+  if(campaigns.length<2)return;
+  const series=campaigns.flatMap((c,i)=>c.trials.filter(t=>t.kind!=="baseline"&&finite(t.speedup)&&t.speedup>0)
+    .map(t=>({c,i,t})));
+  const plotArea=el("progression");plotArea.replaceChildren();
+  if(series.length){
+    plotArea.append(node("p","每行以本次实验的同窗基线为 1×。橙色表示未通过验收。常规和配对采样的开销不同，请在各自组内比较。点选行名可查看具体训练步。","small"));
+    const ceiling=Math.max(1.1,...series.map(x=>x.t.speedup))*1.04;
+    for(const {c,i,t} of series){
+      const row=node("div",null,"pace"),lane=node("div",null,"lane"),marker=node("i");
+      const verifiedRun=verified(c)===t,failed=t.accepted===false;
+      const fill=node("b",null,verifiedRun?"verified":failed?"rejected":"");
+      fill.style.width=100*t.speedup/ceiling+"%";marker.style.left=100/ceiling+"%";
+      lane.append(fill,marker);
+      const name=(c.summary.simulation?"模拟 · ":c.summary.paired_sampling?"配对 · ":"")+c.summary.run_id+" · "+title(t);
+      const jump=button(name,()=>{
+        el("campaign").value=i;chooseCampaign();el("trial").value=t.id;chooseTrial();
+        el("performance").scrollIntoView({block:"start"});
+      });
+      jump.title=difference(t,c.trials.find(a=>a.kind==="baseline"));
+      row.append(jump,lane,node("b",ratio(t.speedup),"paceValue"),node("span",
+        verifiedRun?"已采纳":failed?"未通过":t.accepted===true?(t.kind==="probe"?"通过筛选":"通过复验"):"未完成",
+        "badge "+(verifiedRun?"good":failed?"bad":"")));
+      plotArea.append(row);
+    }
+  }
+  const rows=campaigns.map((c,i)=>{
+    const s=c.summary,v=verified(c),n=c.trials.filter(t=>t.kind!=="baseline").length;
+    const r=[button(s.run_id,()=>{el("campaign").value=i;chooseCampaign();window.scrollTo(0,0)}),
+      s.simulation?"模拟":s.agent==="grid"?"网格":n?"智能体":"基线",s.simulation?"—":s.paired_sampling?"配对":"常规",s.agent_calls??"—",s.policy.steps??"—",s.policy.warmup??"—",
+      fmt(s.baseline_tps),n,fmt(v?.tokens_per_s),ratio(v?.speedup),s.status==="failed"?"中断":v?"已复验":n?"未采纳":"基线"];
+    if(c===data)r.cls="selected";return r;
+  });
+  el("allTable").replaceChildren(table(["实验","方式","采样","模型调用","总步数","预热步","基线 token/s","候选试验数","复验 token/s","已验证倍数","结果"],rows));
+}
+el("campaign").onchange=chooseCampaign;el("trial").onchange=chooseTrial;
+el("metric").onchange=plot;el("warmup").onchange=plot;el("round").onchange=renderFlow;
+el("print").onclick=()=>window.print();
+let timer;
+window.addEventListener("resize",()=>{clearTimeout(timer);timer=setTimeout(plot,80)});
+select("campaign",campaigns.map((c,i)=>[i,campaignTitle(c)]),0);
+renderProfiles();chooseCampaign();
+</script>
+</body>
+</html>

@@ -93,6 +93,9 @@ class RSIController:
         if checkpoint:
             dump(self.root / "checkpoint.json", dict(state=self.state, workflow=self.workflow,
                  evolver=self.evolver.state_dict(), gantt=self.gantt, config=self.cfg))
+            if status == "running":
+                from ..report import refresh_report
+                refresh_report(self.root)
 
     def _commands(self):
         items, self.state["cursor"] = read_commands(self.root, self.state["cursor"])
@@ -132,6 +135,8 @@ class RSIController:
             changed = self.mvcc.compute_modified_files(worktree)
             if not probe and not parent["mvcc"]["merged_branches"]:
                 result = rejected("no eligible branch to verify", short_circuited=True)
+            elif probe and parent.get("abstained") and not changed:
+                result = rejected("no candidate edits proposed", short_circuited=True)
             elif probe and not planning.check_scope(self.cfg, node.id, changed):
                 result = rejected("out-of-scope branch edit")
             elif self._baseline_hash() != self.state["baseline_sha256"]:
@@ -147,6 +152,9 @@ class RSIController:
             if result.get("short_circuited"):
                 out["status"] = "skipped"
         elif node.type == "merge":
+            # The probe barrier is outside every measured training window.
+            from ..report import refresh_report
+            refresh_report(self.root)
             candidates = []
             for proposal in upstream.values():
                 if not proposal["eval"]["accepted"]:
@@ -235,7 +243,7 @@ class RSIController:
                        speedup=self.state["best_metrics"]["speedup"], patch=str(patch) if patch else None,
                        warnings=self.state["baseline_metrics"]["details"].get("warnings", []),
                        baseline_tps=self.state["baseline_metrics"]["tokens_per_s"],
-                       best_tps=self.state["best_metrics"]["tokens_per_s"], best_settings=read_knobs(self.target))
+                       best_tps=self.state["best_metrics"]["tokens_per_s"], best_settings=read_knobs(self.target, self.cfg))
         if self.cfg.get("simulation"):
             summary["simulation"] = True
         dump(self.root / "summary.json", summary)
@@ -272,3 +280,6 @@ class RSIController:
             self.state["error"] = str(exc)[:600]
             self._persist("failed", "failed")
             raise
+        finally:
+            from ..report import refresh_report
+            refresh_report(self.root)

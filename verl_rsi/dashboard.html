@@ -73,6 +73,14 @@
     .tools {
       margin: 25px 0 18px;
     }
+    #offline {
+      padding: 7px 12px;
+      background: #15594c;
+      color: white;
+      border-radius: 7px;
+      font-size: 13px;
+      text-decoration: none;
+    }
     #demo {
       padding: 10px 14px;
       margin-bottom: 14px;
@@ -305,6 +313,7 @@
       <h1>实验概览</h1>
       <span id="engine"></span><span id="state"></span
       ><select aria-label="选择实验" id="run"></select>
+      <a id="offline" hidden download>下载离线看板</a>
     </div>
     <p id="message">正在读取本地记录…</p>
     <div id="data" hidden>
@@ -567,6 +576,8 @@
       $("message").hidden = true;
       $("data").hidden = false;
       const s = data.summary;
+      $("offline").href = "/reports/" + encodeURIComponent(s.run_id);
+      $("offline").hidden = false;
       $("demo").hidden = !s.simulation;
       $("demo").textContent = s.simulation_notice || "";
       $("engine").textContent =
@@ -648,6 +659,7 @@
     }
     async function refresh() {
       const id = ++request;
+      if (!current || current.summary.run_id !== $("run").value) $("offline").hidden = true;
       try {
         const runs = await read("/api/runs");
         if (id !== request) return;
@@ -663,6 +675,7 @@
         } else {
           $("data").hidden = true;
           $("message").hidden = false;
+          $("offline").hidden = true;
           $("message").textContent = "没有找到实验记录。请确认服务指向运行目录的上一级。";
           $("engine").textContent = "";
           $("state").textContent = "";

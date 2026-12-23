@@ -162,6 +162,8 @@ hv-rsi run --rollout-backend "$ROLLOUT" --verl "$VERL_SRC" \
 
 默认只接受以上配置的改动。加上 `--allow-source-edits` 会允许实际执行候选修改的 `verl/workers/engine/megatron/` 和当前所选的 `verl/workers/rollout/sglang_rollout/` 或 `verl/workers/rollout/vllm_rollout/` 下的 Python 文件。请先在隔离容器里试，限制凭据和可写目录。Git 工作树只能隔离代码版本。Codex 会读取候选源码和历史经验，请确认内容适合发给所选模型服务。
 
+使用 Ascend、SGLang 与 veRL v0.10.0 时，还可显式开放解码图回放、推理显存常驻和采样轮询三个选项。规划器会先读取实测阶段耗时与负载上界。接入设备采集摘要和逐项对照的命令见[昇腾调优流程](docs/ascend.md#按基线数据选择候选)。
+
 ## 如何判定提速
 
 从 veRL 的 console 日志读取 `perf/total_num_tokens`、`perf/time_per_step`、`perf/throughput`。去掉预热步，整机 TPS 等于剩余步的总 token 数除以总耗时，单卡 TPS 再除以卡数。每步用 veRL 报告的单卡吞吐反查这个关系，允许 1% 的相对误差。启动和加载模型的时间不计入 TPS。
@@ -201,9 +203,13 @@ hv-rsi resume "$RUN" --rounds 5
 hv-rsi ui --out ./runs --port 18880
 # 另开终端导出选定实验
 hv-rsi export "$RUN" --out ./report.zip
+hv-rsi export "$RUN" --out ./report.html
+hv-rsi export "$RUN" --include-run "$PREVIOUS_RUN" --out ./comparison.html
 ```
 
-打开 [本地看板](http://127.0.0.1:18880) 可查看吞吐、曲线、阶段时间和 DAG。导出的 ZIP 仅收录筛选后的指标、工作流记录、经验统计以及符合格式的纯数值配置补丁。源码补丁、Agent 会话和原始日志留在本地。
+可在浏览器直接打开运行目录中的 `report.html`。控制器在基线完成、候选筛选结束、每轮结束和任务退出时更新文件，重新加载页面即可查看最新快照。单文件内含逐步吞吐、奖励、PG 损失、KL、阶段计时、数值偏差和工作流时间线。它保留拒收的候选，标出预热步，并为每个短筛选重新计算基线同窗吞吐。多次使用 `--include-run` 可以在同一文件中切换实验，各实验保留自己的基线。导出时请使用新文件名。
+
+打开 [本地看板](http://127.0.0.1:18880) 可查看吞吐、曲线、阶段时间和 DAG，也能随时下载当前的离线快照。导出的 ZIP 仅收录筛选后的指标、工作流记录、经验统计以及符合格式的纯数值配置补丁。源码补丁、Agent 会话和原始日志留在本地。
 
 ## 使用实验结果
 

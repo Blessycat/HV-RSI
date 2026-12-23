@@ -11,8 +11,10 @@ from .devices import validate_npus
 
 TEMPLATE = Path(__file__).resolve().parent / "resources/recipe.yaml"
 _JOB = {"verl": str, "out": str, "gpus": str, "npus": str, "rollout_backend": str, "steps": int, "warmup": int,
+        "paired_sampling": bool,
         "timeout": int, "loss_tol": float, "reward_drop": float, "kl_tol": float, "token_drift": float}
 _RUN = {"goal": str, "agent": str, "model": str, "rounds": int, "adaptive": bool,
+        "profile_base": str, "npu_graph": bool, "npu_resident": bool, "npu_fast_poll": bool,
         "fixed_workflow": bool, "probe_steps": int, "probe_min_speedup": float, "pause_after": int}
 
 
@@ -45,7 +47,7 @@ def arguments(path: Path, baseline_only=False):
             if value:
                 args.append(flag)
             continue
-        if key in ("verl", "out"):
+        if key in ("verl", "out", "profile_base"):
             if key == "verl" and value == "${VERL_SRC}":
                 value = os.environ.get("VERL_SRC")
                 if not value or not Path(value).is_absolute():

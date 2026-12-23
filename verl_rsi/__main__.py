@@ -43,6 +43,7 @@ def parser():
                          help="default sglang, training always uses Megatron")
         job.add_argument("--verl", type=Path, required=True)
         job.add_argument("--gpus", required=True, help="ordered CUDA IDs, e.g. 0,1")
+        job.add_argument("--check-only", action="store_true", help="check local prerequisites without launching training")
         job.add_argument("--out", type=Path, default=Path("runs"))
         job.add_argument("--timeout", type=int, default=3600, help="seconds per training or check process")
         job.add_argument("--check", type=Path, action="append", default=[], help="trusted extra acceptance check")
@@ -55,7 +56,8 @@ def parser():
         job.add_argument("--probe-steps", type=int, help="screening steps, default same as --steps")
         job.add_argument("--probe-min-speedup", type=float, default=0.0,
                          help="minimum ratio to the matching baseline prefix for a branch to reach merge")
-        job.add_argument("--agent", choices=("cli", "openai", "anthropic"), default="cli")
+        job.add_argument("--agent", choices=("cli", "openai", "anthropic", "grid"), default="cli",
+                         help="grid tests two fixed settings in one round of real training without an LLM")
         job.add_argument("--model", default="", help="model used by the planning and exploration agents")
         job.add_argument("--goal", default="Improve end-to-end training throughput while preserving numerical parity.")
         job.add_argument("--allow-source-edits", action="store_true", help="also execute CLI agent worker edits")

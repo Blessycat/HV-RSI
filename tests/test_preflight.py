@@ -27,7 +27,8 @@ class Preflight(unittest.TestCase):
         (root / "config.json").touch()
         (root / "data.parquet").touch()
         packages = root / "packages"
-        for name in ("torch", "ray", "hydra", "transformers", "pyarrow", "megatron/core", "megatron/bridge", "sglang"):
+        for name in ("torch", "ray", "hydra", "transformers", "pyarrow", "megatron/core", "megatron/bridge",
+                     "transfer_queue", "torchdata", "tensordict", "transformer_engine", "flash_attn", "sglang"):
             path = packages / name
             path.mkdir(parents=True)
             (path / "__init__.py").write_text("raise AssertionError('training package imported')")
@@ -74,6 +75,19 @@ class Preflight(unittest.TestCase):
             result = self.report(baseline_only=True)
             self.assertTrue(result["accepted"])
             self.assertNotIn("agent", {c["name"] for c in result["checks"]})
+
+    def test_cloud_preflight_is_keyless_and_never_launches(self):
+        flags = ["--verl", str(self.repo), "--out", str(self.root / "out"), "--gpus", "0", "--check-only"]
+        with patch.object(preflight.sys, "path", []), patch.dict(os.environ, OPENAI_API_KEY=""):
+            self.assertTrue(dispatch(parser().parse_args(["baseline", *flags]))["accepted"])
+            grid = ["run", *flags, "--agent", "grid"]
+            self.assertTrue(dispatch(parser().parse_args(grid))["accepted"])
+            self.assertFalse(dispatch(parser().parse_args(grid + ["--rounds", "2"]))["accepted"])
+            (self.root / "packages/transfer_queue").rename(self.root / "hidden")
+            report = dispatch(parser().parse_args(grid))
+            self.assertFalse(report["accepted"])
+            self.assertIn("transfer_queue", next(c["detail"] for c in report["checks"] if not c["ok"]))
+        self.assertFalse((self.root / "out").exists())
 
     def test_recipe_preflight_uses_normal_parser_without_launch(self):
         path = self.root / "job.yaml"

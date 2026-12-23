@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from .core.controller import agent_config
+from .core.controller import validate_agent
 from .runner import check_inputs
 
 
@@ -80,18 +80,20 @@ def check(args, policy, *, baseline_only=False):
     paths = [str(args.verl), *(p for p in extra if os.path.isabs(p)),
              *(p for p in sys.path if p not in inherited and p != os.getcwd())]
     packages = ("torch", "ray", "hydra", "transformers", "pyarrow", "megatron.core", "megatron.bridge",
-                args.rollout_backend)
+                "transfer_queue", "torchdata", "tensordict", "transformer_engine", "flash_attn", args.rollout_backend)
     missing = [name for name in packages if not _available(name, paths)]
     record("packages", not missing, "请切换到 veRL 训练环境或检查 VRSI_TRAIN_PYTHONPATH，缺少 " + ", ".join(missing),
            "可找到 " + ", ".join(packages))
 
     if not baseline_only:
         try:
-            agent_config(vars(args)).validate()
+            validate_agent(vars(args))
             valid = not args.allow_source_edits or args.agent == "cli"
         except (ValueError, RuntimeError, OSError):
             valid = False
-        record("agent", valid, "请按 docs/agents.md 检查 Codex CLI 路径，或 HTTP 服务的模型、地址和密钥配置")
+        hint = ("grid 只运行一轮，不能指定模型或修改源码" if args.agent == "grid" else
+                "请按 docs/agents.md 检查 Codex CLI 路径，或 HTTP 服务的模型、地址和密钥配置")
+        record("agent", valid, hint)
     return dict(accepted=all(c["ok"] for c in checks), checks=checks, rollout_backend=args.rollout_backend,
                 training_backend="megatron", baseline_only=baseline_only,
                 scope="只检查本地文件、配置和模块路径。GPU、依赖兼容性、训练数据内容和 Agent 服务连通性尚未验证。")

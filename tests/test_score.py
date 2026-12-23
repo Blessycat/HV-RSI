@@ -40,6 +40,12 @@ class ScoreTest(unittest.TestCase):
             with self.subTest(steps=steps), self.assertRaises(ValueError):
                 self.read(*(line(i) for i in steps))
 
+    def test_zero_reward_baseline_is_flagged_without_faking_a_failure(self):
+        stats = self.read(*(line(i, reward=0) for i in (1, 2, 3)))
+        result = compare(stats, stats, self.policy)
+        self.assertTrue(result["accepted"])
+        self.assertIn("zero", result["details"]["warnings"][0])
+
     def test_reward_and_reward_timer_are_independent(self):
         rows = [line(i, reward=-0.25) for i in (1, 2, 3)]
         self.assertNotIn("reward", self.read(*rows)["phase_seconds"])

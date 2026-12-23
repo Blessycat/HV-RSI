@@ -66,6 +66,7 @@ class VeRLIntegrationTest(unittest.TestCase):
             for backend in ("sglang", "vllm"):
                 choice = {"VRSI_ROLLOUT_BACKEND": backend}
                 cases.extend([(SCRIPT, choice, backend, defaults),
+                              (SCRIPT, choice | {"CUDA_VISIBLE_DEVICES": "0", "GPUS_PER_NODE": "1"}, backend, defaults),
                               (SCRIPT, choice | overrides, backend, tuned)])
             for script, knobs, backend, expected in cases:
                 with self.subTest(script=script.name, knobs=knobs), patch.dict(os.environ, env | knobs, clear=True):
@@ -83,6 +84,12 @@ class VeRLIntegrationTest(unittest.TestCase):
                     self.assertEqual((actor.megatron.tensor_model_parallel_size, rollout.tensor_model_parallel_size),
                                      (1, 1))
                     self.assertTrue(actor.use_kl_loss)
+                    self.assertEqual(actor.optim.lr, 1e-6)
+                    self.assertFalse(cfg.data.apply_chat_template_kwargs.enable_thinking)
+                    self.assertEqual(rollout.max_model_len, 2048)
+                    devices = int(os.environ["GPUS_PER_NODE"])
+                    self.assertEqual((cfg.data.dataloader_num_workers, cfg.reward.num_workers, rollout.agent.num_workers),
+                                     (1, 1, 1) if devices == 1 else (8, 8, 8))
                     self.assertTrue(actor.use_dynamic_bsz)
                     self.assertTrue(rollout.log_prob_use_dynamic_bsz)
                     self.assertTrue(ref.log_prob_use_dynamic_bsz)
@@ -95,7 +102,7 @@ class VeRLIntegrationTest(unittest.TestCase):
                     self.assertEqual(cfg.hydra.run.dir, tmp + "/hydra")
                     self.assertFalse(cfg.hydra.job.chdir)
                     self.assertEqual(cfg.trainer.logger, ["console"])
-                    self.assertEqual((cfg.trainer.n_gpus_per_node, cfg.trainer.total_training_steps), (2, 5))
+                    self.assertEqual((cfg.trainer.n_gpus_per_node, cfg.trainer.total_training_steps), (devices, 5))
                     self.assertEqual(cfg.trainer.resume_mode, "disable")
 
     def test_console_log_roundtrip(self):

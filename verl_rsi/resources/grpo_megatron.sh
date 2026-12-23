@@ -54,15 +54,24 @@ done
 # Start local Ray so workers inherit this candidate's imports and device mask.
 export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
 export RAY_ADDRESS=local RAY_DEDUP_LOGS=0 PYTHONUNBUFFERED=1
+export CUDA_DEVICE_MAX_CONNECTIONS=1
 export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1
+# Keep CPU worker counts small on a single rented GPU. The prompt + response
+# window is 1024; the rollout server needn't allocate for the full HF context.
+workers=8
+if (( GPUS_PER_NODE == 1 )); then workers=1; fi
 exec "${VRSI_PYTHON:-python3}" -m verl.trainer.main_ppo "${config_args[@]}" \
     model_engine=megatron \
+    ray_kwargs.ray_init.runtime_env.py_executable=null \
     algorithm.adv_estimator=grpo \
     'data.train_files=${oc.env:TRAIN_FILE}' \
     'data.val_files=${oc.env:VAL_FILE}' \
     data.train_batch_size="$TRAIN_BATCH_SIZE" data.shuffle=false data.seed=42 \
     data.max_prompt_length=512 data.max_response_length=512 data.filter_overlong_prompts=true \
+    data.dataloader_num_workers="$workers" reward.num_workers="$workers" \
+    +data.apply_chat_template_kwargs.enable_thinking=false \
     'actor_rollout_ref.model.path=${oc.env:MODEL_PATH}' \
+    actor_rollout_ref.actor.optim.lr=1e-6 \
     actor_rollout_ref.actor.ppo_mini_batch_size="$TRAIN_BATCH_SIZE" \
     actor_rollout_ref.actor.use_dynamic_bsz=true \
     actor_rollout_ref.actor.ppo_max_token_len_per_gpu="$VRSI_ACTOR_TOKENS" \
@@ -70,6 +79,7 @@ exec "${VRSI_PYTHON:-python3}" -m verl.trainer.main_ppo "${config_args[@]}" \
     actor_rollout_ref.actor.megatron.seed=42 \
     actor_rollout_ref.actor.use_kl_loss=true actor_rollout_ref.actor.kl_loss_coef=0.001 \
     actor_rollout_ref.rollout.name="$rollout_backend" actor_rollout_ref.rollout.n="$ROLLOUT_N" \
+    actor_rollout_ref.rollout.agent.num_workers="$workers" actor_rollout_ref.rollout.max_model_len=2048 \
     actor_rollout_ref.rollout.gpu_memory_utilization="$VRSI_MEMORY" \
     actor_rollout_ref.rollout.max_num_seqs="$VRSI_MAX_SEQS" \
     actor_rollout_ref.rollout.log_prob_max_token_len_per_gpu="$VRSI_LOGPROB_TOKENS" \

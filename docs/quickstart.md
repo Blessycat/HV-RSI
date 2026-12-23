@@ -1,12 +1,13 @@
 # HV-RSI Quick Start
 
-第一次接触 HV-RSI，建议先在笔记本跑完三轮演示，再去训练服务器测基线。
+在公网 GPU 容器试跑 Qwen3-0.6B 请看[单卡试跑指南](cloud.md)。下文的本地演示使用模拟日志。
 
 | 想做什么 | 使用的命令 | 是否占用 GPU | 是否请求调优模型 |
 | --- | --- | --- | --- |
 | 看完整调优流程 | `quickstart` | 否 | 否 |
 | 检查本地训练环境 | `up hv-rsi.yaml --check-only` | 否 | 否 |
 | 测一次真实训练基线 | `up hv-rsi.yaml --baseline-only` | 是 | 否 |
+| 试两组固定参数 | `bash examples/cloud_grpo.sh grid`（先完成容器准备） | 是 | 否 |
 | 运行真实调优任务 | `up hv-rsi.yaml` | 是 | 是 |
 
 ## 1. 在本地跑三轮

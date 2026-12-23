@@ -27,6 +27,17 @@ def agent_config(cfg, run=None):
                        session_file=run / "session_history.jsonl" if run else None)
 
 
+def validate_agent(cfg):
+    """Resolve the planner before spending GPU time. Grid has no model client."""
+    if cfg["agent"] == "grid":
+        if cfg["rounds"] != 1 or cfg["model"] or cfg["allow_source_edits"]:
+            raise ValueError("grid requires --rounds 1, no --model and no --allow-source-edits")
+        return ""
+    provider = agent_config(cfg)
+    provider.validate()
+    return provider.model
+
+
 class RSIController:
     def __init__(self, run: Path, cfg: dict, checkpoint=None, *, client=None):
         self.root = run
@@ -36,7 +47,9 @@ class RSIController:
         self.backend = ROLLOUTS[cfg["rollout_backend"]]
         bank = run / "demo_memory.json" if cfg.get("simulation") else self.backend.bank_path(run.parent)
         self.memory = MemoryBank(bank, run)
-        self.client = client if client is not None else CodexClient(agent_config(cfg, run))
+        self.client = client
+        if cfg["agent"] != "grid" and client is None:
+            self.client = CodexClient(agent_config(cfg, run))
         self.scheduler = DAGResourceScheduler(target_repo=self.target, run_dir=run,
                                               gpu_pool=list(map(int, cfg["gpus"].split(","))))
         self.mvcc = self.scheduler.mvcc
@@ -66,11 +79,14 @@ class RSIController:
     def _baseline_hash(self):
         return hashlib.sha256((self.root / "baseline.json").read_bytes()).hexdigest()
 
+    def _usage(self):
+        return self.client.get_usage_summary() if self.client is not None else dict(call_count=0, total_tokens=0)
+
     def _persist(self, status, phase, *, checkpoint=False):
         self.state.update(status=status, current_phase=phase, max_steps=self.max_steps,
                           workflow_version=self.workflow["version"], updated_at=time.time(),
                           best_commit=self.state["verified_best_commit"],
-                          codex_usage=self.client.get_usage_summary(), **self.backend.metadata)
+                          agent=self.cfg["agent"], codex_usage=self._usage(), **self.backend.metadata)
         dump(self.root / "state.json", self.state)
         if checkpoint:
             dump(self.root / "checkpoint.json", dict(state=self.state, workflow=self.workflow,
@@ -80,7 +96,7 @@ class RSIController:
         items, self.state["cursor"] = read_commands(self.root, self.state["cursor"])
         action = None
         for item in items:
-            if item["action"] == "direct":
+            if item["action"] == "direct" and self.client is not None:
                 self.state["directives"].append(item["text"])
                 self.client.inject_steering(item["text"], sticky=True)
             elif item["action"] == "stop":
@@ -198,7 +214,7 @@ class RSIController:
         record = dict(step=step, timestamp=time.time(), eval_metrics=result, improved=improved,
                       accepted=result["accepted"], committed_sha=commit, telemetry=telemetry.to_dict(),
                       best_speedup=self.state["best_metrics"]["speedup"], workflow_version=self.workflow["version"],
-                      workflow_mutations=diff["mutations"], codex_usage=self.client.get_usage_summary(),
+                      workflow_mutations=diff["mutations"], codex_usage=self._usage(),
                       probes={k: v["eval"] for k, v in done.items() if k.startswith("probe_")})
         append(self.root / "steps.jsonl", record)
         self.state["current_step"] = step
@@ -211,10 +227,11 @@ class RSIController:
             patch = self.root / "best.patch"
             patch.write_bytes(subprocess.check_output(["git", "-C", str(self.target), "diff", "--binary",
                                                         self.cfg["base"], best, "--"]))
-        summary = dict(**self.backend.metadata, run=str(self.root), status=status,
+        summary = dict(**self.backend.metadata, run=str(self.root), status=status, agent=self.cfg["agent"],
                        base=self.cfg["base"], verified_best=best, improved=bool(patch),
                        measured_candidates=self.state["measured_candidates"],
                        speedup=self.state["best_metrics"]["speedup"], patch=str(patch) if patch else None,
+                       warnings=self.state["baseline_metrics"]["details"].get("warnings", []),
                        baseline_tps=self.state["baseline_metrics"]["tokens_per_s"],
                        best_tps=self.state["best_metrics"]["tokens_per_s"], best_settings=read_knobs(self.target))
         if self.cfg.get("simulation"):

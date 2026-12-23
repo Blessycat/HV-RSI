@@ -73,10 +73,13 @@ def compare(ref: dict, trial: dict, policy: Policy) -> dict:
     }
     failed = [k for k, v in errors.items() if v > getattr(policy, k) + 1e-12]
     gain = trial["tokens_per_s"] / ref["tokens_per_s"]
+    warnings = []
+    if all(a["reward"] == 0 for a, _ in pairs):
+        warnings.append("All baseline mean rewards are zero. Check generated answers and the reward format before interpreting quality.")
     return dict(smoke_ok=True, parity_ok=not failed, accepted=not failed,
                 tokens_per_s=trial["tokens_per_s"], step_time_s=trial["step_time_s"],
                 max_abs_err=max(errors["loss_tol"], errors["kl_tol"]),
                 speedup=gain, primary_score=0.0 if failed else gain,
-                details={"per_device_tps": trial["per_device_tps"], "errors": errors,
+                details={"per_device_tps": trial["per_device_tps"], "errors": errors, "warnings": warnings,
                          "phase_seconds": trial["phase_seconds"],
                          "failed": failed, "measured_tokens": trial["tokens"]})

@@ -4,6 +4,28 @@ HV-RSI 用来给 **veRL 强化学习训练**做性能调优。它测量一次基
 
 ## Quick Start
 
+| 我想做什么 | 入口 | 结果来源 |
+| --- | --- | --- |
+| 在公网 GPU 容器试跑小模型 | [单卡试跑指南](docs/cloud.md) | veRL 真实训练日志，GPU 端到端尚待验证 |
+| 在本机看调优流程 | [离线演示](docs/quickstart.md) | 模拟日志，仅用于演示 |
+
+### 单卡 Qwen3-0.6B + GSM8K
+
+使用 `verlai/verl:uv.cu130.dev5` 镜像，先确认宿主机驱动和 GPU 透传。脚本准备 veRL v0.10.0、SGLang 和 Megatron，目标是优化 GRPO 吞吐。首次下载和运行会占用容器资源。以下命令无需调优模型 API Key。
+
+```bash
+cd /workspace
+git clone https://github.com/Blessycat/HV-RSI.git
+cd HV-RSI
+bash examples/cloud_grpo.sh check
+bash examples/cloud_grpo.sh prepare
+bash examples/cloud_grpo.sh baseline
+```
+
+确认基线有 3 步完整指标后，运行 `bash examples/cloud_grpo.sh grid` 测两组固定参数。也可配置模型服务后运行 `bash examples/cloud_grpo.sh tune` 让 Agent 提方案。两者都会重测基线，最多再启动 4 次训练。请先阅读[资源建议、计费注意事项及日志位置](docs/cloud.md)。
+
+### 离线演示（模拟数据）
+
 在 Linux、macOS 或 WSL 上准备 Python 3.10+、Git 和 Bash。下面三行命令可以跑完一次离线演示，无需安装依赖、GPU、训练数据或 API 密钥。
 
 ```bash
@@ -30,7 +52,7 @@ python3 -m verl_rsi ui --out ./runs/quickstart
 | 强化学习 | [veRL v0.10.0](https://github.com/verl-project/verl/tree/v0.10.0) 的 GRPO 训练流程 |
 | 推理后端 | 默认 SGLang，可选 vLLM。一次实验固定一种 |
 | 训练后端 | Actor 和 Reference 都用 Megatron |
-| 调优 Agent | Codex CLI、OpenAI 兼容 API 或 Anthropic 兼容 API |
+| 调优方案 | Codex CLI、OpenAI 兼容 API、Anthropic 兼容 API，或免密钥的单轮固定参数试验 |
 
 HV-RSI 直接包含从 [RedRSI-RL](https://github.com/redai-studio/RedRSI-RL/tree/ad8ba7bac6747e849553eeb49ab87dcdd6450c6e) 移植和改写的通用代码。普通克隆即可获得完整控制器，无需下载或安装 RedRSI-RL。[模型服务接入](docs/agents.md) · [来源说明](NOTICE)
 

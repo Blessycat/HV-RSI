@@ -18,6 +18,10 @@ def observations(metrics):
 def plan(client, memory, cfg, target, step, best, recent, timeout_s):
     backend = ROLLOUTS[cfg["rollout_backend"]]
     seen = observations(best)
+    if cfg["agent"] == "grid":
+        # Only the parameter choices are fixed. The normal gate measures every trial.
+        proposals = {"explore_0": {"max_num_seqs": 16}, "explore_1": {"ppo_max_token_len_per_gpu": 4096}}
+        return {"plan_response": json.dumps(proposals), "hits": [], "observations": seen}
     objective = f"veRL GRPO {backend.label} Megatron {cfg['goal']}"
     hits = memory.query(f"{objective} {seen['largest_reported_phase'] or ''}", step=step, top_k=5)
     prompt = (
@@ -50,6 +54,11 @@ def explore(client, cfg, node, worktree: Path, step, plan_response):
     bounds = {key: [lower, upper] for key, (_, _, lower, upper) in definitions.items()}
     values = read_knobs(worktree)
     current = {key: type(default)(values[env]) for key, (env, default, _, _) in definitions.items()}
+    if cfg["agent"] == "grid":
+        changes = json.loads(plan_response)[node.id]
+        dump(worktree / filename, current | changes)
+        read_knobs(worktree)
+        return {"summary": json.dumps(changes)}
     prompt = (
         f"You are Explorer {chr(96)}{node.id}{chr(96)} ({node.role}), round {step}. "
         f"Optimize veRL GRPO ({backend.label} + Megatron). Goal: {cfg['goal']}.\n"

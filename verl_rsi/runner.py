@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 from .backends import ROLLOUTS
-from .core.controller import RSIController, agent_config
+from .core.controller import RSIController, validate_agent
 from .core.metrics_schema import build_metrics_schema, save_metrics_schema
 from .core.storage import dump, locked
 from .core.yaml_lite import load_yaml_file, save_yaml_file
@@ -92,9 +92,7 @@ def prepare(args, policy, *, simulation=False):
     if simulation:
         cfg.update(simulation=True, agent="demo", model="offline-rules")
     elif args.command == "run":
-        provider = agent_config(cfg)
-        provider.validate()
-        cfg["model"] = provider.model
+        cfg["model"] = validate_agent(cfg)
 
     args.out.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(dir=args.out, prefix="demo-" if simulation else "hv-"))
@@ -133,6 +131,7 @@ def launch(args, policy):
                 raise RuntimeError("baseline failed: " + (result.get("stderr") or str(result["details"])))
             return dict(**ROLLOUTS[cfg["rollout_backend"]].metadata, run=str(run),
                         tokens_per_s=result["tokens_per_s"], per_device_tps=result["details"]["per_device_tps"],
+                        step_time_s=result["step_time_s"], warnings=result["details"]["warnings"],
                         phase_seconds=result["details"]["phase_seconds"])
         return RSIController(run, cfg).run(args.pause_after)
 
@@ -144,10 +143,12 @@ def resume(run, rounds=None):
         cfg = json.loads((run / "adapter.json").read_text())
         if cfg.get("simulation"):
             raise ValueError("Quick Start is a fixed offline exercise. Run quickstart again to replay it.")
+        if cfg["agent"] == "grid":
+            raise ValueError("grid has one fixed round and cannot resume. Start a new run.")
         if cfg != checkpoint.get("config") or cfg.get("format_version") != 2:
             raise ValueError("experiment configuration differs from checkpoint")
         check_inputs(cfg["inputs"])
-        agent_config(cfg).validate()
+        validate_agent(cfg)
         budget = rounds if rounds is not None else checkpoint["state"]["max_steps"]
         if budget <= checkpoint["state"]["current_step"]:
             raise ValueError("use --rounds to set a larger total round budget")

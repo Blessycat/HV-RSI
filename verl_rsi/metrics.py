@@ -22,6 +22,16 @@ _FIELDS = {
     "perf/throughput": "throughput",
     "perf/total_num_tokens": "tokens",
 }
+DIAGNOSTICS = {
+    "global_seqlen/balanced_max": "max_rank_tokens",
+    "response_length/mean": "response_length",
+    "response_length/clip_ratio": "clip_ratio",
+    "timing_per_token_ms/gen": "gen_ms_per_token",
+    "actor/grad_norm": "grad_norm",
+    "perf/max_memory_allocated_gb": "memory_allocated_gb",
+    "perf/max_memory_reserved_gb": "memory_reserved_gb",
+}
+_FIELDS.update(DIAGNOSTICS)
 PHASES = ("gen", "old_log_prob", "ref", "reward", "adv", "update_actor", "update_weights",
           "switch_to_rollout", "switch_to_trainer")
 # A reward can be negative. It must never be validated as a timer or used as a
@@ -97,8 +107,12 @@ def parse_lines(lines: Iterable[str]) -> dict[int, dict[str, float]]:
                     field = _FIELDS.get(key)
                     if not field:
                         continue
-                    row = result.setdefault(step, {})
                     num = _number(value)
+                    if field == "grad_norm" and not math.isfinite(num):
+                        raise ValueError(f"non-finite actor gradient norm at step {step}")
+                    if key in DIAGNOSTICS and not math.isfinite(num):
+                        continue
+                    row = result.setdefault(step, {})
                     if field in row and row[field] != num:
                         if not math.isfinite(row[field]):
                             continue

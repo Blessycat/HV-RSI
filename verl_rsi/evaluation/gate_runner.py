@@ -221,8 +221,9 @@ def execute_single_gate(run: Path, repo: Path, cfg: dict, rung="full", phase="au
                 result["details"]["failed"].append(check)
                 break
     result.update(returncode=code, rung=rung, phase=phase, eval_wall_s=time.monotonic() - started)
-    if cfg.get("checks") and result["details"].get("log"):
-        # Make a veto visible to the dashboard as well as the controller.
+    if result["details"].get("log"):
+        # Persist process wall time (including startup) and any additional veto.
+        # The primary throughput still comes exclusively from the timed training steps.
         path = Path(result["details"]["log"]).with_name("result.json")
         snapshot = json.loads(path.read_text())
         snapshot["metrics"] = result

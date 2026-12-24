@@ -46,6 +46,8 @@ def parser():
         cards = job.add_mutually_exclusive_group(required=True)
         cards.add_argument("--npus", help="Ascend logical IDs starting at 0, e.g. 0,1")
         cards.add_argument("--gpus", help="ordered CUDA IDs, e.g. 0,1")
+        job.add_argument("--paired-sampling", action="store_true",
+                         help="match per-request random streams for both arms using SGLang on Ascend veRL v0.10.0")
         job.add_argument("--check-only", action="store_true", help="check local prerequisites without launching training")
         job.add_argument("--out", type=Path, default=Path("runs"))
         job.add_argument("--timeout", type=int, default=3600, help="seconds per training or check process")
@@ -54,6 +56,14 @@ def parser():
             job.set_defaults(rounds=1, agent="cli", goal="", allow_source_edits=False, probe_steps=None,
                              probe_min_speedup=0.0, model="", adaptive=False, fixed_workflow=True)
             continue
+        job.add_argument("--profile-base", type=Path,
+                         help="feed an independent torch_npu summary to the planner, never to scoring")
+        job.add_argument("--npu-graph", action="store_true",
+                         help="allow SGLang NPU decode graphs (veRL v0.10.0). Grid tests all selected NPU options together")
+        job.add_argument("--npu-resident", action="store_true",
+                         help="allow retaining the SGLang rollout allocation during training, needs spare NPU memory")
+        job.add_argument("--npu-fast-poll", action="store_true",
+                         help="allow more frequent veRL v1 sampler polling (200 ms) on Ascend SGLang")
         job.add_argument("--rounds", type=int, default=1)
         job.add_argument("--pause-after", type=int, help="pause at the end of this round")
         job.add_argument("--probe-steps", type=int, help="screening steps, default same as --steps")
@@ -69,7 +79,7 @@ def parser():
         modes.add_argument("--fixed-workflow", action="store_true", help="disable workflow mutations")
     for name, desc in (("status", "inspect a campaign"), ("pause", "pause after the current round"),
                        ("direct", "give the planner a persistent instruction"), ("stop", "stop after the current round"),
-                       ("resume", "continue from a checkpoint"), ("export", "write a filtered run archive")):
+                       ("resume", "continue from a checkpoint"), ("export", "write a standalone .html report or filtered .zip archive")):
         sub = commands.add_parser(name, help=desc)
         sub.add_argument("run", type=Path)
         if name == "direct":
@@ -78,6 +88,18 @@ def parser():
             sub.add_argument("--rounds", type=int, help="new total round budget, including completed rounds")
         if name == "export":
             sub.add_argument("--out", type=Path, required=True)
+            sub.add_argument("--include-run", type=Path, action="append", default=[],
+                             help="include another campaign in the HTML selector (repeatable)")
+            sub.add_argument("--profile-base", type=Path, help="optional baseline diagnostic JSON for HTML")
+            sub.add_argument("--profile-candidate", type=Path, help="optional candidate diagnostic JSON for HTML")
+    capture = commands.add_parser("npu-profile", help="capture an unscored SGLang decode window with torch_npu")
+    capture.add_argument("--verl", type=Path, required=True)
+    capture.add_argument("--npus", required=True)
+    capture.add_argument("--out", type=Path, required=True, help="new directory for private profiler output")
+    capture.add_argument("--start", type=int, default=24, help="first SGLang forward index")
+    capture.add_argument("--count", type=int, default=12, help="number of forwards to request")
+    capture.add_argument("--timeout", type=int, default=1800)
+    capture.add_argument("--npu-graph", action="store_true", help="profile decode graph mode")
     ui = commands.add_parser("ui", help="serve the read-only dashboard on localhost")
     ui.add_argument("--out", type=Path, default=Path("runs"))
     ui.add_argument("--port", type=int, default=18880)
@@ -94,6 +116,9 @@ def dispatch(a):
         job = parser().parse_args(recipe.arguments(a.path, a.baseline_only))
         job.check_only = a.check_only
         return dispatch(job)
+    if a.command == "npu-profile":
+        from .npu_profile import collect
+        return collect(a)
     if a.command == "ui":
         if not 1 <= a.port <= 65535:
             raise ValueError("port must be in 1..65535")
@@ -105,7 +130,13 @@ def dispatch(a):
         if a.command == "resume":
             return resume(run, a.rounds)
         if a.command == "export":
-            return {"archive": str(export_run(run, a.out.resolve()))}
+            if a.out.suffix.lower() == ".html" and not a.out.is_dir():
+                from .report import export_html
+                out = export_html(a.run.absolute(), a.out.absolute(), a.include_run, a.profile_base, a.profile_candidate)
+                return {"report": str(out)}
+            if a.include_run or a.profile_base or a.profile_candidate:
+                raise ValueError("extra runs and diagnostics require an .html output")
+            return {"archive": str(export_run(run, a.out.absolute()))}
         return send_control_command(run, a.command, getattr(a, "text", ""))
     if a.command != "compare":
         ids = (a.npus if a.npus is not None else a.gpus).split(",")

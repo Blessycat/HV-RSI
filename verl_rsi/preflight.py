@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from importlib.machinery import PathFinder
-from importlib import metadata
+from importlib import metadata, util
 import math
 import os
 from pathlib import Path
@@ -12,6 +12,7 @@ import sys
 
 from .core.controller import validate_agent
 from .devices import npu_version, training_paths, validate_npus
+from .gate import npu_options
 from .runner import check_inputs
 
 
@@ -42,6 +43,11 @@ def _clean_checkout(repo: Path) -> bool:
 def _editable(name):
     # Some Ascend images install via PEP 660 meta path finders instead of
     # directories discoverable by PathFinder. Only a runtime import proves ABI compatibility.
+    if name.startswith("sglang.srt."):
+        # Top-level discovery consults PEP 660 finders without importing SGLang.
+        spec = util.find_spec("sglang")
+        roots = list(spec.submodule_search_locations or ()) if spec else []
+        return bool(roots) and _available(name.split(".", 1)[1], roots)
     dist = {"megatron.core": "megatron-core", "megatron.bridge": "megatron-bridge"}.get(name, name)
     try:
         return bool(metadata.version(dist))
@@ -105,8 +111,20 @@ def check(args, policy, *, baseline_only=False):
         legacy = version == "0.9.1" and args.rollout_backend == "sglang"
         packages += ("torch_npu", "mindspeed", "mbridge" if legacy else "megatron.bridge")
         packages += ("vllm_ascend" if args.rollout_backend == "vllm" else "sgl_kernel_npu",)
+        if getattr(args, "paired_sampling", False):
+            packages += ("sglang.srt.plugins.hook_registry", "sglang.srt.sampling.sampling_batch_info")
     else:
         packages += ("megatron.bridge", "transformer_engine", "flash_attn")
+    if getattr(args, "profile_base", None):
+        from .report import profile_summary
+        try:
+            profile_summary(args.profile_base)
+            record("profile_base", npu, "torch_npu evidence needs an NPU campaign")
+        except ValueError as exc:
+            record("profile_base", False, str(exc))
+    if npu_options(vars(args)) or getattr(args, "paired_sampling", False):
+        record("npu_probes", npu and version == "0.10.0" and args.rollout_backend == "sglang",
+               "NPU rollout probes require Ascend, SGLang and veRL v0.10.0")
     missing = [name for name in packages if not _available(name, paths) and not (npu and _editable(name))]
     record("packages", not missing, "请切换到 veRL 训练环境或检查 VRSI_TRAIN_PYTHONPATH，缺少 " + ", ".join(missing),
            "可找到 " + ", ".join(packages))

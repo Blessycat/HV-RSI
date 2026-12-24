@@ -10,12 +10,13 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from .metrics import PHASES
+from .metrics import DIAGNOSTICS, PHASE_FIELDS, PHASES
 
 _RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}")
 _TRIAL_ID = re.compile(r"(baseline|probe|full)-[A-Za-z0-9_-]{1,64}")
 _NODE_ID = re.compile(r"plan_root|explore_\d+|probe_\d+|merge_mvcc|verify_full|evolve_dag")
-_KNOBS = ("VRSI_MEMORY", "VRSI_MAX_SEQS", "VRSI_ACTOR_TOKENS", "VRSI_LOGPROB_TOKENS")
+_KNOBS = ("VRSI_MEMORY", "VRSI_MAX_SEQS", "VRSI_ACTOR_TOKENS", "VRSI_LOGPROB_TOKENS",
+          "VRSI_NPU_GRAPH", "VRSI_NPU_RESIDENT", "VRSI_NPU_FAST_POLL")
 _TOLERANCES = ("loss_tol", "reward_drop", "kl_tol", "token_drift")
 _RULES = ("revert_to_best_topology", "partition_mvcc_scopes", "contract_fork_width_on_contention",
           "expand_fork_width_on_plateau", "compress_planner_bubble", "bound_fork_width",
@@ -118,6 +119,12 @@ def _overview(run):
         "rollout_backend": _known(cfg.get("rollout_backend", summary.get("rollout_backend")), ("sglang", "vllm")),
         "training_backend": _known(cfg.get("training_backend", summary.get("training_backend")), ("megatron",)),
         "device": _known(cfg.get("device", "cuda"), ("cuda", "npu")),
+        "agent": _known(cfg.get("agent"), ("grid", "demo", "cli", "openai", "anthropic")),
+        "workload": {key: int(value) for key in ("TRAIN_BATCH_SIZE", "ROLLOUT_N")
+                     if re.fullmatch("[1-9][0-9]{0,8}", str(value := _obj(cfg.get("workload")).get(key)))},
+        "paired_sampling": cfg.get("paired_sampling") is True,
+        "trial_cache": cfg.get("trial_cache") is True,
+        "agent_calls": _number(_obj(state.get("codex_usage")).get("call_count")),
         "baseline_tps": initial_tps,
         "best_tps": _number(summary.get("best_tps", best.get("tokens_per_s"))),
         "speedup": _number(summary.get("speedup", best.get("speedup"))),
@@ -173,11 +180,28 @@ def _memory(run):
             "hits": sum(_number(e.get("hit_count")) or 0 for e in events if e.get("action") == "query")}
 
 
+def _wall_times(run):
+    """Older trial snapshots stored process elapsed time only in the controller."""
+    records = [_json(run / "state.json").get("baseline_metrics")]
+    for step in _records(run / "steps.jsonl"):
+        records.extend(_obj(step.get("probes")).values())
+        records.append(step.get("eval_metrics"))
+    result = {}
+    for record in map(_obj, records):
+        path = _obj(record.get("details")).get("log")
+        seconds = _number(record.get("eval_wall_s"))
+        if isinstance(path, str) and seconds is not None and seconds >= 0:
+            result[Path(path).parent.name] = seconds
+    return result
+
+
 def _trials(run):
     root = run / "trials"
     if root.is_symlink() or not root.is_dir():
         return []
     result = []
+    elapsed = _wall_times(run)
+    streams = _items(_json(run / "baseline.json").get("sampling_digests"))
     for path in root.iterdir():
         match = _TRIAL_ID.fullmatch(path.name)
         if not match or path.is_symlink() or not path.is_dir():
@@ -187,6 +211,9 @@ def _trials(run):
         metrics = _obj(trial.get("metrics"))
         stats = _obj(trial.get("stats"))
         details = _obj(metrics.get("details"))
+        keys = _items(stats.get("sampling_digests"))
+        matched = (keys and len(keys) == len(_items(stats.get("rows"))) and keys == streams[:len(keys)]
+                   and all(isinstance(k, str) and re.fullmatch("[0-9a-f]{64}", k) for k in keys))
         worktree = Path(str(config.get("worktree", ""))).name
         branch = re.fullmatch(r"s(\d{1,8})_(branch_\d+|merged_candidate)", worktree)
         result.append({
@@ -194,10 +221,16 @@ def _trials(run):
             "branch": branch[2] if branch else None, "knobs": _knobs(config.get("knobs")),
             "accepted": metrics["accepted"] if type(metrics.get("accepted")) is bool else None,
             "failed": [k for k in _items(details.get("failed")) if k in (*_TOLERANCES, "probe_min_speedup")],
-            **_numbers(metrics, ("speedup", "tokens_per_s", "step_time_s")),
+            "errors": _numbers(details.get("errors"), _TOLERANCES),
+            **({"paired_steps": len(keys)} if matched else {}),
+            "other_veto": any(k not in (*_TOLERANCES, "probe_min_speedup") for k in _items(details.get("failed"))),
+            **({"eval_wall_s": elapsed[path.name]} if path.name in elapsed else {}),
+            **_numbers(metrics, ("speedup", "tokens_per_s", "step_time_s", "eval_wall_s")),
+            **_numbers(details, ("reference_tps",)),
             **_numbers(stats, ("per_device_tps", "tokens")),
             "phase_seconds": _numbers(stats.get("phase_seconds") or details.get("phase_seconds"), PHASES),
-            "rows": [_numbers(row, ("reward", "kl", "loss", "throughput", "step_time_s", "tokens"))
+            "rows": [_numbers(row, ("reward", "kl", "loss", "throughput", "step_time_s", "tokens",
+                                    *PHASE_FIELDS.values(), *DIAGNOSTICS.values()))
                      for row in _items(stats.get("rows"))],
         })
     return sorted(result, key=lambda t: (t["step"], ("baseline", "probe", "full").index(t["kind"]),
@@ -222,7 +255,8 @@ def _config_patch(run):
     # knob patch. Never silently include a partial diff or an unreviewed source edit.
     patch = _read(run / "best.patch")
     config = r"verl_rsi_(?:actor|rollout)\.json"
-    key = r'"(?:gpu_memory_utilization|max_num_seqs|ppo_max_token_len_per_gpu|log_prob_max_token_len_per_gpu)"'
+    key = (r'"(?:gpu_memory_utilization|max_num_seqs|ppo_max_token_len_per_gpu|log_prob_max_token_len_per_gpu|'
+           r'sglang_npu_graph|sglang_resident|fast_poll)"')
     header = re.compile(
         rf"diff --git a/{config} b/{config}|(?:new|deleted) file mode 100644|"
         rf"index [0-9a-f]+\.\.[0-9a-f]+(?: 100644)?|(?:---|\+\+\+) (?:[ab]/{config}|/dev/null)|"
@@ -281,8 +315,13 @@ def _server(root: Path, port: int):
                 self.send_error(403)
                 return
             request = urlsplit(self.path).path
+            download = None
             if request == "/":
                 body, mime = page, "text/html"
+            elif request.startswith("/reports/") and (run := _runs(root).get(request[len("/reports/"):])):
+                from .report import render_html
+                body, mime = render_html(run).encode("utf-8"), "text/html"
+                download = f'attachment; filename="{run.name}.html"'
             elif request == "/api/runs":
                 data = [_overview(run) for run in _runs(root).values()]
                 data.sort(key=lambda r: r.get("updated_at", 0), reverse=True)
@@ -297,6 +336,8 @@ def _server(root: Path, port: int):
             self.send_header("Content-Type", mime + "; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            if download:
+                self.send_header("Content-Disposition", download)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", "default-src 'none'; connect-src 'self'; "
                              "style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")

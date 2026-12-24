@@ -19,4 +19,4 @@ hv-rsi = "verl_rsi.__main__:main"
 include = ["verl_rsi*"]
 
 [tool.setuptools.package-data]
-verl_rsi = ["resources/*.yaml", "resources/*.json", "resources/*.sh", "dashboard.html"]
+verl_rsi = ["resources/*.yaml", "resources/*.json", "resources/*.sh", "dashboard.html", "report.html"]

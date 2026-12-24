@@ -18,7 +18,7 @@ from .core.metrics_schema import build_metrics_schema, save_metrics_schema
 from .core.storage import dump, locked
 from .core.yaml_lite import load_yaml_file, save_yaml_file
 from .evaluation.gate_runner import execute_single_gate
-from .gate import KNOBS, git
+from .gate import KNOBS, NPU_OPTIONS, git, knob_definitions, npu_options
 
 RESOURCES = Path(__file__).resolve().parent / "resources"
 
@@ -30,6 +30,14 @@ def profile(cfg, run):
     workflow["evolution_policy"].update(
         bubble_prune_threshold_s=150.0, min_fork_width=1 if cfg["adaptive"] else 2, plateau_expand_fork=cfg["adaptive"],
         enable_self_evolution=cfg["evolve"])
+    if npu_options(cfg) and cfg["agent"] == "grid":
+        # A focused rollout experiment. Keep merge and an independent full verification.
+        workflow["evolution_policy"].update(min_fork_width=1, max_fork_width=1,
+                                            enable_self_evolution=False, plateau_expand_fork=False)
+        workflow["nodes"] = [n for n in workflow["nodes"] if n["id"] not in ("explore_1", "probe_1")]
+        for node in workflow["nodes"]:
+            if node["type"] == "merge":
+                node["depends_on"] = ["probe_0"]
     scopes = [[name] + [src + "**/*.py" for src in dirs if cfg["allow_source_edits"]]
               for name, dirs in zip(KNOBS, backend.branch_dirs(cfg.get("device", "cuda")), strict=True)]
     for node in workflow["nodes"]:
@@ -94,6 +102,22 @@ def prepare(args, policy, *, simulation=False):
                timeout=args.timeout, probe_steps=probe_steps, probe_min_speedup=args.probe_min_speedup,
                rounds=args.rounds, goal=args.goal, adaptive=args.adaptive, evolve=not args.fixed_workflow,
                agent=args.agent, model=args.model, allow_source_edits=args.allow_source_edits, checks={})
+    if devices["device"] == "npu":
+        cfg["trial_cache"] = True
+    if getattr(args, "paired_sampling", False):
+        if (cfg.get("device"), cfg["rollout_backend"], cfg.get("verl_version")) != ("npu", "sglang", "0.10.0"):
+            raise ValueError("Paired sampling requires Ascend, SGLang and veRL v0.10.0")
+        cfg["paired_sampling"] = True
+    if getattr(args, "profile_base", None):
+        from .report import profile_summary
+        if devices["device"] != "npu":
+            raise ValueError("torch_npu evidence needs an NPU campaign")
+        cfg["profile_base"] = profile_summary(args.profile_base)
+    cfg.update({k: True for k in NPU_OPTIONS if getattr(args, k, False)})
+    if npu_options(cfg):
+        knob_definitions(cfg)  # validate backend and version before launching any jobs
+        if args.agent == "grid":
+            cfg.update(adaptive=False, evolve=False)
     if simulation:
         cfg.update(simulation=True, agent="demo", model="offline-rules")
     elif args.command == "run":
@@ -132,6 +156,8 @@ def launch(args, policy):
             result = execute_single_gate(run, run / "target", cfg)
             dump(run / "state.json", dict(status="completed" if result["accepted"] else "failed",
                                           baseline_metrics=result))
+            from .report import refresh_report
+            refresh_report(run)
             if not result["accepted"]:
                 raise RuntimeError("baseline failed: " + (result.get("stderr") or str(result["details"])))
             return dict(**ROLLOUTS[cfg["rollout_backend"]].metadata, run=str(run), device=cfg["device"],

@@ -30,7 +30,12 @@ uv --version
 echo "Work directory: $work"
 parent=$work
 while [[ ! -d $parent ]]; do parent=$(dirname "$parent"); done
-df -h "$parent" /dev/shm
+if [[ -d /dev/shm || $(uname -s) == Linux ]]; then
+    df -h "$parent" /dev/shm
+else
+    df -h "$parent"
+    echo 'Shared memory check unavailable outside a Linux training container.' >&2
+fi
 [[ -w $parent ]] || die "not writable: $parent"
 if [[ $mode == check ]]; then
     echo 'Host checks only. Packages, CUDA kernels, model and network are still untested.'

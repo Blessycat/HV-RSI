@@ -135,8 +135,9 @@ export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1
 # window is 1024; the rollout server needn't allocate for the full HF context.
 workers=8
 if (( GPUS_PER_NODE == 1 )); then workers=1; fi
-exec "${VRSI_PYTHON:-python3}" -m verl.trainer.main_ppo "${config_args[@]}" \
-    model_engine=megatron "${device_args[@]}" \
+# Some shells treat an empty array as unset under nounset. Preserve exact argv.
+exec "${VRSI_PYTHON:-python3}" -m verl.trainer.main_ppo ${config_args[@]+"${config_args[@]}"} \
+    model_engine=megatron ${device_args[@]+"${device_args[@]}"} \
     ray_kwargs.ray_init.runtime_env.py_executable=null \
     algorithm.adv_estimator=grpo \
     'data.train_files=${oc.env:TRAIN_FILE}' \

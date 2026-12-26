@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-__SCRIPT_HASH__'">
-<title>HV-RSI · GRPO 训练调优报告</title>
+<title>HV-RSI · 强化学习训练调优报告</title>
 <style>
 :root{--ink:#14293b;--sub:#516778;--line:#dce5eb;--muted:#eff4f7;--base:#536bb6;--trial:#00806b;--red:#b64a31;--page:#f3f6f8;--dark:#122e40}
 *{box-sizing:border-box}
@@ -149,7 +149,7 @@ nav select{max-width:78%;flex:auto}
 <div class="tools"><label for="campaign">实验</label><select id="campaign"></select><button type="button" id="print">打印报告</button></div>
 </div></header>
 <main>
-<div class="intro"><div class="between"><h1>GRPO 训练调优</h1><span class="badge" id="verdict"></span></div><p id="meta"></p></div>
+<div class="intro"><div class="between"><h1 id="job-title">强化学习训练调优</h1><span class="badge" id="verdict"></span></div><p id="meta"></p></div>
 <div id="notice" class="notice warn" role="note" hidden></div>
 <div class="stats" id="stats"></div>
 <nav aria-label="报告章节">
@@ -273,8 +273,9 @@ function chooseCampaign(){
   verdict.textContent=s.simulation?"模拟数据":win?"完整复验通过":s.status==="completed"&&candidates.length?"未获得已验证提升":!candidates.length&&base?.accepted?"仅基线":statusMap[s.status]||"未完成";
   verdict.className="badge "+(s.simulation?"warn":win?"good":s.status==="failed"?"bad":"");
   const w=s.workload;
-  const description=[s.run_id,policy.devices?policy.devices+" × "+(s.device==="npu"?"昇腾 NPU":"GPU"):null,
-    s.rollout_backend==="sglang"?"SGLang":s.rollout_backend==="vllm"?"vLLM":null,s.training_backend?"Megatron":null,
+  write("job-title",(s.algorithm||"强化学习")+" 训练调优");
+  const description=[s.run_id,s.framework,policy.devices?policy.devices+" × "+(s.device==="npu"?"昇腾 NPU":"GPU"):null,
+    s.rollout_label||s.rollout_backend,s.training_label||s.training_backend,
     w.TRAIN_BATCH_SIZE&&w.ROLLOUT_N?w.TRAIN_BATCH_SIZE+" 条提示 × "+w.ROLLOUT_N+" 个回答":null,
     policy.steps?policy.steps+" 步，含 "+warm+" 步预热":null,s.paired_sampling?"按请求配对采样":null];
   write("meta",description.filter(Boolean).join("　/　"));

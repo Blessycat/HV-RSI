@@ -1,2 +1,2 @@
-"""HV-RSI, a self-contained optimization framework for veRL."""
+"""PostTrain-RSI optimization core and RL adapters."""
 __version__ = "0.5.0"

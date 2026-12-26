@@ -582,9 +582,8 @@
       $("demo").textContent = s.simulation_notice || "";
       $("engine").textContent =
         (s.device === "npu" ? "昇腾 NPU / " : "") +
-        (s.rollout_backend === "sglang" ? "SGLang" : s.rollout_backend === "vllm" ? "vLLM" : "—") +
-        " / " +
-        (s.training_backend ? "Megatron" : "—");
+        (s.framework ? s.framework + " / " : "") +
+        (s.rollout_label || s.rollout_backend || "—") + " / " + (s.training_label || s.training_backend || "—");
       $("state").replaceChildren(badge(s.status));
       $("base").textContent = fmt(s.baseline_tps, 1);
       $("best").textContent = fmt(s.best_tps, 1);

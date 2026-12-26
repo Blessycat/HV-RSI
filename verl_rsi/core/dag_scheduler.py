@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from .._compat import LEGACY_SETTINGS
+
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 VALID_GPU_COUNTS = (0, 1, 2, 4, 8, 16)
 VALID_AFFINITIES = ("none", "nvlink_pair", "socket_quad", "full_node")
@@ -31,8 +33,8 @@ class ExecutionNamespace:
     gpu_ids: list[int]
     cuda_visible_devices: str
     master_port: int
-    sglang_port_min: int
-    sglang_port_max: int
+    port_min: int
+    port_max: int
     triton_cache_dir: str
     worktree_path: str
 
@@ -42,7 +44,6 @@ class ExecutionNamespace:
         overrides = {
             visibility(device): self.cuda_visible_devices,
             "MASTER_PORT": str(self.master_port),
-            "SGLANG_PORT_RANGE": f"{self.sglang_port_min}-{self.sglang_port_max}",
             "TRITON_CACHE_DIR": self.triton_cache_dir,
         }
         return overrides
@@ -230,7 +231,8 @@ class BuddyGPUAllocator:
 class WorktreeMVCC:
     """Isolate edits and merge candidate branches in descending probe score order."""
 
-    def __init__(self, target_repo: Path, worktree_root: Path) -> None:
+    def __init__(self, target_repo: Path, worktree_root: Path, *, settings_files=None) -> None:
+        self.settings_files = frozenset(LEGACY_SETTINGS if settings_files is None else settings_files)
         self.target_repo = target_repo.resolve()
         self.worktree_root = worktree_root.resolve()
         self.worktree_root.mkdir(parents=True, exist_ok=True)
@@ -305,7 +307,7 @@ class WorktreeMVCC:
         base = self._file(self.target_repo, name)
         if ours.read_bytes() == theirs.read_bytes():
             return ours.read_bytes()
-        if name in ("verl_rsi_rollout.json", "verl_rsi_actor.json"):
+        if name in self.settings_files:
             return self._merge_settings(base, ours, theirs)
         if not base.exists():
             return None
@@ -335,7 +337,7 @@ class WorktreeMVCC:
             for name in sorted(set(candidate.get("modified_files", []))):
                 src, dst = self._file(source, name), self._file(merged, name)
                 if not src.is_file():
-                    raise ValueError(f"Deletion is not supported by the veRL gate: {name}")
+                    raise ValueError(f"Deletion is not supported by the candidate gate: {name}")
                 data = self._merge_file(name, dst, src) if name in owners else src.read_bytes()
                 if data is None:
                     conflicts.add(name)
@@ -410,15 +412,16 @@ class DAGResourceScheduler:
         gpu_pool: list[int] | None = None,
         max_parallel_agents: int = 4,
         base_master_port: int = 29500,
-        base_sglang_port: int = 31000,
+        base_worker_port: int = 31000,
+        settings_files: tuple[str, ...] | None = None,
     ) -> None:
         self.target_repo = target_repo.resolve()
         self.run_dir = run_dir.resolve()
         self.gpu_pool = list(gpu_pool if gpu_pool is not None else [0, 1, 2, 3, 4, 5, 6, 7])
         self.max_parallel_agents = max(1, max_parallel_agents)
         self.base_master_port = base_master_port
-        self.base_sglang_port = base_sglang_port
-        self.mvcc = WorktreeMVCC(self.target_repo, self.run_dir / "worktrees")
+        self.base_worker_port = base_worker_port
+        self.mvcc = WorktreeMVCC(self.target_repo, self.run_dir / "worktrees", settings_files=settings_files)
         self._slot_counter = 0
         self._slot_lock = threading.Lock()
 
@@ -493,8 +496,8 @@ class DAGResourceScheduler:
             slot = self._slot_counter
 
         master_port = self.base_master_port + (slot % 200) * 10
-        sglang_min = self.base_sglang_port + (slot % 200) * 16
-        sglang_max = sglang_min + 15
+        port_min = self.base_worker_port + (slot % 200) * 16
+        port_max = port_min + 15
         triton_dir = self.run_dir / "triton_cache" / f"s{step:03d}_{node.id}"
         triton_dir.mkdir(parents=True, exist_ok=True)
 
@@ -525,8 +528,8 @@ class DAGResourceScheduler:
             gpu_ids=gpu_ids,
             cuda_visible_devices=cuda_str,
             master_port=master_port,
-            sglang_port_min=sglang_min,
-            sglang_port_max=sglang_max,
+            port_min=port_min,
+            port_max=port_max,
             triton_cache_dir=str(triton_dir),
             worktree_path=str(wt_path),
         )
@@ -641,7 +644,7 @@ class DAGResourceScheduler:
                             "affinity": node.resources.affinity,
                             "gpu_ids": ns.gpu_ids,
                             "master_port": ns.master_port,
-                            "sglang_ports": f"{ns.sglang_port_min}-{ns.sglang_port_max}",
+                            "worker_ports": f"{ns.port_min}-{ns.port_max}",
                             "triton_cache_dir": ns.triton_cache_dir,
                             "worktree_path": ns.worktree_path,
                             "modified_files": res.get("modified_files", []),

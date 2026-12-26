@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hv-rsi"
 version = "0.5.0"
-description = "An independent RSI controller for veRL GRPO with SGLang or vLLM and Megatron"
+description = "PostTrain-RSI optimization core with RL task policies and a veRL Megatron adapter"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"

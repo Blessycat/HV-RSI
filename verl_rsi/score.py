@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
-from .metrics import PHASE_FIELDS, parse_lines
+from .metrics import PHASE_FIELDS
 
 
 @dataclass(frozen=True)
@@ -28,14 +28,20 @@ class Policy:
                 raise ValueError("invalid tolerance")
 
 
-def measure(log: Path, policy: Policy) -> dict:
+def measure(log: Path, policy: Policy, *, parser=None) -> dict:
+    """Adapters supply raw rows. The same window and integrity checks apply to every engine."""
+    if parser is None:  # compatibility for callers of measure(path, policy)
+        from .adapters import DEFAULT, resolve
+        parser = resolve(DEFAULT).parse
     with log.open(encoding="utf-8", errors="replace") as source:
-        rows = parse_lines(source)
+        rows = parser(source)
+    if not isinstance(rows, dict) or any(type(i) is not int or not isinstance(r, dict) for i, r in rows.items()):
+        raise ValueError("expected integer-indexed RL step records")
     if set(rows) != set(range(1, policy.steps + 1)):
         raise ValueError(f"expected training steps 1..{policy.steps}, got {sorted(rows)[:20]}")
     for step, row in rows.items():
         for key in ("step_time_s", "throughput", "tokens", "loss", "reward", "kl"):
-            if not math.isfinite(row.get(key, math.nan)):
+            if type(row.get(key)) not in (int, float) or not math.isfinite(row[key]):
                 raise ValueError(f"step {step}: missing or non-finite {key}")
         if min(row["step_time_s"], row["throughput"], row["tokens"]) <= 0:
             raise ValueError(f"step {step}: non-positive performance metric")

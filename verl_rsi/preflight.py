@@ -12,8 +12,8 @@ import sys
 
 from .core.controller import validate_agent
 from .devices import npu_version, training_paths, validate_npus
-from .gate import npu_options
-from .runner import check_inputs
+from .adapters.verl import check_inputs, npu_options
+from .backends import DEFAULT_ROLLOUT
 
 
 def _available(name: str, paths: list[str]) -> bool:
@@ -58,6 +58,9 @@ def _editable(name):
 def check(args, policy, *, baseline_only=False):
     """Collect independent problems in a single pass without creating a run."""
     checks = []
+
+    if args.rollout_backend is None:
+        args.rollout_backend = DEFAULT_ROLLOUT
 
     def record(name, ok, hint, success="通过"):
         checks.append(dict(name=name, ok=bool(ok), detail=success if ok else hint))

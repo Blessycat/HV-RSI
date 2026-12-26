@@ -1,5 +1,5 @@
 # Adapted from RedRSI-RL/core/memory_bank.py (Apache-2.0). Modified for HV-RSI.
-"""Combine read-only veRL references and backend-local experience."""
+"""Combine read-only task references and backend-local experience."""
 from __future__ import annotations
 
 import hashlib
@@ -14,9 +14,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from .._compat import LEGACY_ENGINES, REFERENCES
 from .storage import dump, locked
-
-REFERENCES = Path(__file__).resolve().parents[1] / "resources/verl_history.json"
 
 
 def _tokenize(text: str) -> list[str]:
@@ -38,6 +37,9 @@ class MemoryBank:
         skill_cmd: str | None = None,
         skill_url: str | None = None,
         skill_token: str | None = None,
+        *,
+        references: Path | None = REFERENCES,
+        engines: tuple[str, ...] = LEGACY_ENGINES,
     ) -> None:
         self.json_path = Path(json_path)
         self.run_dir = Path(run_dir) if run_dir else None
@@ -45,7 +47,8 @@ class MemoryBank:
         self.skill_cmd = (skill_cmd or os.environ.get("HV_RSI_MEMORY_SKILL_CMD", "")).strip()
         self.skill_url = (skill_url or os.environ.get("HV_RSI_MEMORY_SKILL_URL", "")).strip()
         self.skill_token = (skill_token or os.environ.get("HV_RSI_MEMORY_SKILL_TOKEN", "")).strip()
-        self._references = json.loads(REFERENCES.read_text(encoding="utf-8"))["records"]
+        self._references = json.loads(references.read_text(encoding="utf-8"))["records"] if references else []
+        self._engines = set(engines)
         self._records = self._load_json_bank()
 
     def _load_json_bank(self):
@@ -134,9 +137,9 @@ class MemoryBank:
         q_tokens = set(_tokenize(query))
         scored: list[tuple[float, dict[str, Any]]] = []
 
-        requested = q_tokens & {"sglang", "vllm"}
+        requested = q_tokens & self._engines
         for rec in [*self._records, *self._references]:
-            engines = set(rec.get("tags") or []) & {"sglang", "vllm"}
+            engines = set(rec.get("tags") or []) & self._engines
             if requested and engines and requested.isdisjoint(engines):
                 continue
             haystack = " ".join([

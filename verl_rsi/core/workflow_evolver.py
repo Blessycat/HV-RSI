@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Original work copyright RedRSI-RL contributors (redai-studio/RedRSI-RL, ad8ba7b).
-# Modified for HV-RSI: evolve only the declared veRL branches, preserving backend and device affinity.
+# Modified for HV-RSI: evolve only the declared task branches, preserving backend and device affinity.
 """Adjust a DAG after each round using scheduler observations and verified throughput."""
 from __future__ import annotations
 

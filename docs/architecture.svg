@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1152" viewBox="0 0 2048 1152" role="img" aria-labelledby="hvTitle hvDesc" xml:lang="zh-CN">
+<title id="hvTitle">PostTrain-RSI 通用调优内核与 RL 适配架构</title>
+<desc id="hvDesc">内核负责多智能体搜索与实验调度，RL 任务层统一统计和验收。适配器提供环境检查、任务准备、调优范围、训练调用与指标解析。当前使用 veRL、Megatron 和面向昇腾的 MindSpeed。</desc>
+<rect x="0" y="0" width="2048" height="1152" rx="0" fill="#FAFBFA" stroke="none" stroke-width="1.6"/>
+<g id="title" aria-label="架构与首个落地场景">
+<text x="60" y="74.70" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="51" font-weight="700" fill="#0C635C">PostTrain-RSI</text>
+<line x1="436" y1="34" x2="436" y2="81" stroke="#B1C2C3" stroke-width="2"/>
+<text x="472" y="72.31" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="47" font-weight="700" fill="#172F3D">通用调优内核与 RL 适配架构</text>
+<text x="1988" y="64.67" text-anchor="end" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="25" font-weight="600" fill="#395466">当前场景    veRL  /  GRPO  /  昇腾 NPU</text>
+</g>
+<g id="core" aria-label="通用调优内核">
+<rect x="320" y="119" width="1668" height="218" rx="0" fill="#FFFFFF" stroke="#CDDADC" stroke-width="1.6"/>
+<rect x="60" y="119" width="260" height="218" rx="0" fill="#DCEBE6" stroke="none" stroke-width="1.6"/>
+<path stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#0C635C" stroke-width="1.65" transform="translate(168 155) scale(1.9166666666666667)" d="M3.8 10 A8.4 8.4 0 0 1 17.9 6 L20.2 8 M20.2 3.2 V8 H15.4 M20.2 14 A8.4 8.4 0 0 1 6.1 18 L3.8 16 M3.8 20.8 V16 H8.6 M9 12 L11 14 L15 10"/>
+<text x="190" y="242.41" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="30" font-weight="700" fill="#0C635C">通用 RSI 内核</text>
+<text x="190" y="285.63" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="500" fill="#395466">组织调优流程</text>
+<rect x="320" y="251" width="1668" height="86" rx="0" fill="#EEF5F2" stroke="none" stroke-width="1.6"/>
+</g>
+<g id="baseline" aria-label="建立基线">
+<circle cx="422.5" cy="166" r="16" fill="#146F67" stroke="none" stroke-width="1.7"/>
+<text x="422.5" y="172.94" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">1</text>
+<text x="453.5" y="174.72" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" font-weight="700" fill="#172F3D">建立基线</text>
+<text x="487" y="220.63" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" fill="#395466">记录原始配置与测量值</text>
+</g>
+<g id="search" aria-label="并行提案">
+<circle cx="755.5" cy="166" r="16" fill="#146F67" stroke="none" stroke-width="1.7"/>
+<text x="755.5" y="172.94" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">2</text>
+<text x="786.5" y="174.72" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" font-weight="700" fill="#172F3D">并行提案</text>
+<text x="820" y="220.63" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" fill="#395466">多智能体分工定位瓶颈</text>
+</g>
+<g id="dispatch" aria-label="隔离试验">
+<circle cx="1088.5" cy="166" r="16" fill="#146F67" stroke="none" stroke-width="1.7"/>
+<text x="1088.5" y="172.94" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">3</text>
+<text x="1119.5" y="174.72" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" font-weight="700" fill="#172F3D">隔离试验</text>
+<text x="1153" y="220.63" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" fill="#395466">DAG 调度与独立工作区</text>
+</g>
+<g id="merge" aria-label="合并复验">
+<circle cx="1421.5" cy="166" r="16" fill="#146F67" stroke="none" stroke-width="1.7"/>
+<text x="1421.5" y="172.94" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">4</text>
+<text x="1452.5" y="174.72" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" font-weight="700" fill="#172F3D">合并复验</text>
+<text x="1486" y="220.63" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" fill="#395466">合并改动后独立重测</text>
+</g>
+<g id="keep" aria-label="择优保留">
+<circle cx="1754.5" cy="166" r="16" fill="#146F67" stroke="none" stroke-width="1.7"/>
+<text x="1754.5" y="172.94" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">5</text>
+<text x="1785.5" y="174.72" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" font-weight="700" fill="#172F3D">择优保留</text>
+<text x="1819" y="220.63" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" fill="#395466">未达标沿用上轮最佳</text>
+</g>
+<line x1="631" y1="174" x2="669.8" y2="174" stroke="#338A7F" stroke-width="3.2"/><path fill="#338A7F" d="M675,174 l-11.4,6.384000000000001 l0,-12.768000000000002 Z"/>
+<line x1="964" y1="174" x2="1002.8" y2="174" stroke="#338A7F" stroke-width="3.2"/><path fill="#338A7F" d="M1008,174 l-11.4,6.384000000000001 l0,-12.768000000000002 Z"/>
+<line x1="1297" y1="174" x2="1335.8" y2="174" stroke="#338A7F" stroke-width="3.2"/><path fill="#338A7F" d="M1341,174 l-11.4,6.384000000000001 l0,-12.768000000000002 Z"/>
+<line x1="1630" y1="174" x2="1668.8" y2="174" stroke="#338A7F" stroke-width="3.2"/><path fill="#338A7F" d="M1674,174 l-11.4,6.384000000000001 l0,-12.768000000000002 Z"/>
+<g id="experience" aria-label="技能、经验与实验记录">
+<path stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#146F67" stroke-width="1.7" transform="translate(370 276) scale(1.4166666666666667)" d="M3 3 V21 H22 M6 15 H9 L12 7 L15 17 L18 11 H22"/>
+<text x="419" y="283.98" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#0C635C">性能分析技能库</text>
+<text x="419" y="316.94" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#395466">分析计时与性能采样结果</text>
+<path stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#146F67" stroke-width="1.7" transform="translate(768 276) scale(1.4166666666666667)" d="M21.5 12 A9.5 9.5 0 1 1 2.5 12 A9.5 9.5 0 1 1 21.5 12 M12 2.5 C6 6 6 18 12 21.5 C18 18 18 6 12 2.5 M3 9 H21 M3 15 H21"/>
+<text x="817" y="283.98" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#0C635C">外部经验</text>
+<text x="817" y="316.94" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#395466">检索历史案例与优化线索</text>
+<path stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#146F67" stroke-width="1.7" transform="translate(1166 276) scale(1.4166666666666667)" d="M3 6 C3 1.4 21 1.4 21 6 C21 10.6 3 10.6 3 6 M3 6 V18 C3 22.6 21 22.6 21 18 V6 M3 12 C3 16.6 21 16.6 21 12"/>
+<text x="1215" y="283.98" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#0C635C">共享记忆</text>
+<text x="1215" y="316.94" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#395466">跨轮复用成败记录</text>
+<path stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#146F67" stroke-width="1.7" transform="translate(1570 276) scale(1.4166666666666667)" d="M3 3.5 H21 V17.5 H3 Z M12 17.5 V21 M8 21 H16 M6 13 L9 9 L12 12 L17.5 6.5 M15 6.5 H17.5 V9"/>
+<text x="1619" y="283.98" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#0C635C">看板与恢复</text>
+<text x="1619" y="316.94" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" fill="#395466">实时曲线、离线报告、断点</text>
+<line x1="717" y1="270" x2="717" y2="318" stroke="#CEDFD9" stroke-width="1.6"/>
+<line x1="1115" y1="270" x2="1115" y2="318" stroke="#CEDFD9" stroke-width="1.6"/>
+<line x1="1519" y1="270" x2="1519" y2="318" stroke="#CEDFD9" stroke-width="1.6"/>
+</g>
+<line x1="510" y1="396" x2="510" y2="343.2" stroke="#326889" stroke-width="3.2"/><path fill="#326889" d="M510,338 l6.384000000000001,11.4 l-12.768000000000002,0 Z"/>
+<text x="527" y="374.29" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="600" fill="#326889">基线与瓶颈证据</text>
+<line x1="1111" y1="337" x2="1111" y2="389.8" stroke="#975A25" stroke-width="3.2"/><path fill="#975A25" d="M1111,395 l-6.384000000000001,-11.4 l12.768000000000002,0 Z"/>
+<text x="1128" y="373.29" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="600" fill="#975A25">候选改动与试验预算</text>
+<line x1="1727" y1="396" x2="1727" y2="343.2" stroke="#326889" stroke-width="3.2"/><path fill="#326889" d="M1727,338 l6.384000000000001,11.4 l-12.768000000000002,0 Z"/>
+<text x="1744" y="374.29" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="600" fill="#326889">评分与验收结论</text>
+<g id="task" aria-label="RL 任务层">
+<rect x="320" y="396" width="1668" height="151" rx="0" fill="#EFF4F7" stroke="none" stroke-width="1.6"/>
+<rect x="60" y="396" width="260" height="151" rx="0" fill="#DFEAF1" stroke="none" stroke-width="1.6"/>
+<path stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#3C6082" stroke-width="1.8" transform="translate(170 417) scale(1.6666666666666667)" d="M12 2 L21 6 V11 Q21 17 12 22 Q3 17 3 11 V6 Z M7.6 11.4 L10.8 14.6 L16.6 8.8"/>
+<text x="190" y="497.41" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="30" font-weight="700" fill="#3C6082">RL 任务层</text>
+<text x="190" y="529.29" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="500" fill="#395466">统一衡量收益</text>
+<line x1="863" y1="420" x2="863" y2="523" stroke="#CAD8E1" stroke-width="1.7"/>
+<line x1="1420" y1="420" x2="1420" y2="523" stroke="#CAD8E1" stroke-width="1.7"/>
+</g>
+<g id="fixed" aria-label="固定训练条件">
+<text x="592" y="440.72" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" font-weight="700" fill="#172F3D">固定训练条件</text>
+<text x="592" y="482.98" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="400" fill="#395466">同模型、同数据、同设备配额</text>
+<text x="592" y="518.98" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="400" fill="#395466">固定采样量与更新步数</text>
+</g>
+<g id="metric" aria-label="统一性能口径">
+<text x="1142" y="440.72" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" font-weight="700" fill="#172F3D">统一性能口径</text>
+<text x="1142" y="482.98" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="400" fill="#395466">按有效计时窗口计算整机 tokens/s</text>
+<text x="1142" y="518.98" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="400" fill="#395466">剔除预热，按相同步数做初筛</text>
+</g>
+<g id="gate" aria-label="统一质量门槛">
+<text x="1703" y="440.72" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" font-weight="700" fill="#172F3D">统一质量门槛</text>
+<text x="1703" y="482.98" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="400" fill="#395466">核对损失、奖励、KL 和 Token 数偏差</text>
+<text x="1703" y="518.98" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="400" fill="#395466">通过复验且快于历史最佳才采纳</text>
+</g>
+<line x1="510" y1="605" x2="510" y2="553.2" stroke="#326889" stroke-width="3.2"/><path fill="#326889" d="M510,548 l6.384000000000001,11.4 l-12.768000000000002,0 Z"/>
+<text x="527" y="583.79" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="600" fill="#326889">逐步指标与阶段耗时</text>
+<line x1="1532" y1="547" x2="1532" y2="598.8" stroke="#975A25" stroke-width="3.2"/><path fill="#975A25" d="M1532,604 l-6.384000000000001,-11.4 l12.768000000000002,0 Z"/>
+<text x="1549" y="582.79" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="600" fill="#975A25">受约束的试验配置</text>
+<g id="api" aria-label="统一适配接口">
+<rect x="320" y="605" width="1668" height="123" rx="0" fill="#193D4C" stroke="none" stroke-width="1.6"/>
+<rect x="60" y="605" width="260" height="123" rx="0" fill="#153545" stroke="none" stroke-width="1.6"/>
+<path stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#AEDED0" stroke-width="1.7" transform="translate(85 648.5) scale(1.5)" d="M3 7 H16 M20 7 H21 M3 17 H5 M10 17 H21 M14 7 A2.5 2.5 0 1 0 19 7 A2.5 2.5 0 1 0 14 7 M5 17 A2.5 2.5 0 1 0 10 17 A2.5 2.5 0 1 0 5 17"/>
+<text x="137" y="676.56" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="29" font-weight="700" fill="#AEDED0">适配器接口</text>
+<line x1="653" y1="632" x2="653" y2="701" stroke="#466875" stroke-width="1.65"/>
+<line x1="986" y1="632" x2="986" y2="701" stroke="#466875" stroke-width="1.65"/>
+<line x1="1319" y1="632" x2="1319" y2="701" stroke="#466875" stroke-width="1.65"/>
+<line x1="1652" y1="632" x2="1652" y2="701" stroke="#466875" stroke-width="1.65"/>
+</g>
+<g id="check" aria-label="预检环境与依赖">
+<text x="487" y="654.06" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="29" font-weight="700" fill="#AEDED0">check()</text>
+<text x="487" y="698.98" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="500" fill="#FFFFFF">预检环境与依赖</text>
+</g>
+<g id="setup" aria-label="准备输入和工作负载">
+<text x="820" y="654.06" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="29" font-weight="700" fill="#AEDED0">setup()</text>
+<text x="820" y="698.98" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="500" fill="#FFFFFF">准备输入和工作负载</text>
+</g>
+<g id="branches" aria-label="声明参数、范围与分工">
+<text x="1153" y="654.06" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="29" font-weight="700" fill="#AEDED0">branches()</text>
+<text x="1153" y="698.98" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="500" fill="#FFFFFF">声明参数、范围与分工</text>
+</g>
+<g id="command" aria-label="构造原生训练命令">
+<text x="1486" y="654.06" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="29" font-weight="700" fill="#AEDED0">command()</text>
+<text x="1486" y="698.98" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="500" fill="#FFFFFF">构造原生训练命令</text>
+</g>
+<g id="parse" aria-label="将日志转为标准指标">
+<text x="1819" y="654.06" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="29" font-weight="700" fill="#AEDED0">parse()</text>
+<text x="1819" y="698.98" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="500" fill="#FFFFFF">将日志转为标准指标</text>
+</g>
+<line x1="634" y1="728" x2="634" y2="782.8" stroke="#146F67" stroke-width="3.2"/><path fill="#146F67" d="M634,788 l-6.384000000000001,-11.4 l12.768000000000002,0 Z"/>
+<text x="651" y="765.29" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="600" fill="#146F67">当前实现</text>
+<line x1="1634" y1="728" x2="1634" y2="782.8" stroke="#3C6082" stroke-width="3.2"/><path fill="#3C6082" d="M1634,788 l-6.384000000000001,-11.4 l12.768000000000002,0 Z"/>
+<text x="1651" y="765.29" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="600" fill="#3C6082">复用同一组接口</text>
+<g id="current" aria-label="当前适配器">
+<rect x="60" y="789" width="1320" height="263" rx="0" fill="#FFFFFF" stroke="#A6C9C0" stroke-width="2"/>
+<rect x="61" y="790" width="1318" height="69" rx="0" fill="#E2F0EB" stroke="none" stroke-width="1.6"/>
+<path stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#0C635C" stroke-width="1.75" transform="translate(91 807) scale(1.4166666666666667)" d="M12 2 L22 7 L12 12 L2 7 Z M2 12 L12 17 L22 12 M2 17 L12 22 L22 17"/>
+<text x="149" y="834.06" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="29" font-weight="700" fill="#0C635C">veRL 适配器</text>
+<text x="384" y="832.33" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="500" fill="#395466">GRPO 采样、奖励与优势估计、策略更新</text>
+<text x="1348" y="831.98" text-anchor="end" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" fill="#0C635C">--adapter verl</text>
+<line x1="86" y1="988" x2="1354" y2="988" stroke="#DFE7E6" stroke-width="1.7"/>
+</g>
+<g id="inf" aria-label="推理与样本生成">
+<text x="316" y="905.37" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="27" font-weight="700" fill="#172F3D">SGLang（可选 vLLM）</text>
+<text x="316" y="952.98" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="400" fill="#395466">推理并发与缓存预算</text>
+</g>
+<g id="feedback" aria-label="样本与权重交换">
+<text x="681" y="890.94" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="600" fill="#0C635C">采样数据</text>
+<line x1="545" y1="907" x2="812" y2="907" stroke="#146F67" stroke-width="3"/><path fill="#146F67" d="M817,907 l-11,6.16 l0,-12.32 Z"/>
+<line x1="817" y1="935" x2="550" y2="935" stroke="#326889" stroke-width="3"/><path fill="#326889" d="M545,935 l11,-6.16 l0,12.32 Z"/>
+<text x="681" y="965.94" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="600" fill="#326889">同步权重</text>
+</g>
+<g id="train" aria-label="训练与昇腾适配">
+<text x="1110" y="906.06" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="29" font-weight="700" fill="#172F3D">Megatron + MindSpeed</text>
+<text x="1110" y="952.63" text-anchor="middle" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" fill="#395466">策略更新与对数概率计算的 Token 预算</text>
+</g>
+<g id="ascend" aria-label="Ascend 运行环境">
+<path stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#3C6082" stroke-width="1.8" transform="translate(190 1005) scale(1.25)" d="M5 5 H19 V19 H5 Z M9 9 H15 V15 H9 Z M9 2 V5 M15 2 V5 M9 19 V22 M15 19 V22 M2 9 H5 M2 15 H5 M19 9 H22 M19 15 H22"/>
+<text x="242" y="1027.98" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="600" fill="#3C6082">昇腾 NPU   /   CANN   /   torch_npu</text>
+<text x="778" y="1027.98" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="500" fill="#395466">性能采集与正式计时分开执行</text>
+</g>
+<g id="extension" aria-label="同类 RL 框架扩展点">
+<rect x="1419" y="789" width="569" height="263" rx="0" fill="#F1F5F8" stroke="#87A2B7" stroke-width="2" stroke-dasharray="10 6"/>
+<text x="1460" y="838.72" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" font-weight="700" fill="#3C6082">接入新的 RL 框架</text>
+<text x="1460" y="890.02" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="26" font-weight="700" fill="#172F3D">verl_rsi/adapters/&lt;name&gt;.py</text>
+<text x="1460" y="937.98" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="400" fill="#395466">映射训练入口、调优参数和指标字段</text>
+<text x="1460" y="976.98" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="400" fill="#395466">沿用内核、RL 验收与实验看板</text>
+<line x1="1460" y1="992" x2="1947" y2="992" stroke="#C8D9E3" stroke-width="1.7"/>
+<text x="1460" y="1029.29" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="600" fill="#3C6082">适用前提    训练语义与评价口径一致</text>
+</g>
+<g id="scope" aria-label="扩展边界">
+<path stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#146F67" stroke-width="1.7" transform="translate(62 1086) scale(1.3333333333333333)" d="M21 12 A9 9 0 1 1 12 3 M16.5 12 A4.5 4.5 0 1 1 12 7.5 M12 12 L20.8 3.2 M16.5 3.2 H20.8 V7.5"/>
+<text x="110" y="1110.33" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" fill="#0C635C">扩展边界</text>
+<text x="267" y="1110.33" text-anchor="start" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="400" fill="#395466">同类 RL 框架复用现有调优流程。切换到 SFT 等不同任务时，需另行定义指标和验收规则。</text>
+</g>
+</svg>

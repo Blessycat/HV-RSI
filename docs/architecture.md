@@ -1,4 +1,6 @@
-# HV-RSI 源码导读
+# PostTrain-RSI 源码导读
+
+通用控制器通过 [TuningTask](../verl_rsi/core/task.py) 调用任务逻辑。当前 [RLTask](../verl_rsi/tasks/rl.py) 复用指标校验和复验规则，由 [veRL 适配器](../verl_rsi/adapters/verl.py) 定义训练入口、参数、设备特有选项和日志解析。新增同类框架请看[适配器开发指南](adapters.md)。以下以首个适配器为例。
 
 理解这个项目，先分清两次迭代。veRL 的一个 GRPO step 会生成样本、算奖励和优势、更新策略。HV-RSI 的一轮调优会启动几次这样的训练，对比候选方案。`--steps` 管一次训练跑多久，`--rounds` 管调优循环跑几轮。
 

@@ -114,6 +114,21 @@ class Campaign(unittest.TestCase):
         run, = set(output.glob("hv-*")) - before
         return run
 
+    def test_explicit_ve_rl_binding_and_revision_guard(self):
+        run = self.campaign("good", "run", "--adapter", "verl", "--rounds", "2", "--pause-after", "1")
+        cfg = json.loads((run / "adapter.json").read_text())
+        snapshot = json.loads((run / "checkpoint.json").read_text())
+        baseline = json.loads((run / "baseline.json").read_text())
+        self.assertEqual((cfg["task"], cfg["adapter"], cfg["adapter_version"]), ("rl", "verl", 1))
+        self.assertEqual(baseline["adapter_version"], cfg["adapter_version"])
+        before = set((run / "trials").iterdir())
+        # Even matching snapshots may not silently bind to a different installed revision.
+        snapshot["config"]["adapter_version"] = cfg["adapter_version"] = 2
+        (run / "adapter.json").write_text(json.dumps(cfg))
+        (run / "checkpoint.json").write_text(json.dumps(snapshot))
+        self.assertIn("version", self.command("resume", run, expected=2))
+        self.assertEqual(before, set((run / "trials").iterdir()))
+
     def test_merged_improvement(self):
         run = self.campaign("good")
         trials = list((run / "trials").glob("*/result.json"))

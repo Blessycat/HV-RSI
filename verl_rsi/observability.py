@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from .adapters import binding, scopes
 from .metrics import DIAGNOSTICS, PHASE_FIELDS, PHASES
 
 _RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}")
@@ -69,9 +70,22 @@ def _numbers(data, keys):
     return {k: v for k in keys if (v := _number(_obj(data).get(k))) is not None}
 
 
-def _knobs(data):
+def _public_fields(cfg):
+    """Allow only identifiers and numeric settings declared by a trusted packaged adapter."""
+    try:
+        adapter = binding(cfg)
+        if cfg.get("format_version", 2) == 2:
+            # Older snapshots may have no engine, device or knob flags.
+            return adapter, _KNOBS
+        keys = tuple(info[0] for branch in scopes(cfg) for info in branch.knobs.values())
+        return adapter, keys
+    except (KeyError, ValueError, TypeError, OSError, ImportError, AttributeError):
+        return None, ()
+
+
+def _knobs(data, keys=_KNOBS):
     result = {}
-    for key in _KNOBS:
+    for key in keys:
         raw = _obj(data).get(key)
         if isinstance(raw, str) and re.fullmatch(r"[0-9.]{1,12}", raw):
             try:
@@ -99,6 +113,7 @@ def _overview(run):
     cfg = _json(run / "adapter.json")
     state = _json(run / "state.json")
     summary = _json(run / "summary.json")
+    adapter, public_keys = _public_fields(cfg)
     simulation = any(record.get("simulation") is True for record in (cfg, state, summary))
     # A resumed campaign still has the prior pause summary until it finishes.
     if state.get("status") in ("running", "failed"):
@@ -116,8 +131,17 @@ def _overview(run):
         "current_phase": _known(state.get("current_phase"),
                                 (*_STATES, "baseline", "baseline_complete", "search", "round_complete")),
         **{k: v for k, v in revisions.items() if isinstance(v, str) and re.fullmatch("[a-f0-9]{40,64}", v)},
-        "rollout_backend": _known(cfg.get("rollout_backend", summary.get("rollout_backend")), ("sglang", "vllm")),
-        "training_backend": _known(cfg.get("training_backend", summary.get("training_backend")), ("megatron",)),
+        "adapter": adapter.name if adapter else None,
+        "framework": adapter.framework if adapter else None,
+        "algorithm": adapter.algorithm if adapter else None,
+        "rollout_label": (adapter.rollouts.get(cfg.get("rollout_backend")) if adapter and
+                          isinstance(cfg.get("rollout_backend"), str) else None),
+        "training_label": (adapter.training_label(cfg) if adapter and
+                           cfg.get("training_backend") == adapter.training_backend else None),
+        "rollout_backend": _known(cfg.get("rollout_backend", summary.get("rollout_backend")),
+                                  adapter.rollouts if adapter else ()),
+        "training_backend": _known(cfg.get("training_backend", summary.get("training_backend")),
+                                   (adapter.training_backend,) if adapter else ()),
         "device": _known(cfg.get("device", "cuda"), ("cuda", "npu")),
         "agent": _known(cfg.get("agent"), ("grid", "demo", "cli", "openai", "anthropic")),
         "workload": {key: int(value) for key in ("TRAIN_BATCH_SIZE", "ROLLOUT_N")
@@ -128,7 +152,7 @@ def _overview(run):
         "baseline_tps": initial_tps,
         "best_tps": _number(summary.get("best_tps", best.get("tokens_per_s"))),
         "speedup": _number(summary.get("speedup", best.get("speedup"))),
-        "best_settings": _knobs(summary.get("best_settings")),
+        "best_settings": _knobs(summary.get("best_settings"), public_keys),
         "improved": summary["improved"] if type(summary.get("improved")) is bool else None,
         **_numbers(cfg, ("probe_steps", "probe_min_speedup")),
         "policy": _numbers(cfg.get("policy"), ("devices", "steps", "warmup", *_TOLERANCES)),
@@ -200,6 +224,7 @@ def _trials(run):
     if root.is_symlink() or not root.is_dir():
         return []
     result = []
+    _, public_keys = _public_fields(_json(run / "adapter.json"))
     elapsed = _wall_times(run)
     streams = _items(_json(run / "baseline.json").get("sampling_digests"))
     for path in root.iterdir():
@@ -218,7 +243,7 @@ def _trials(run):
         branch = re.fullmatch(r"s(\d{1,8})_(branch_\d+|merged_candidate)", worktree)
         result.append({
             "id": path.name, "kind": match[1], "step": int(branch[1]) if branch else 0,
-            "branch": branch[2] if branch else None, "knobs": _knobs(config.get("knobs")),
+            "branch": branch[2] if branch else None, "knobs": _knobs(config.get("knobs"), public_keys),
             "accepted": metrics["accepted"] if type(metrics.get("accepted")) is bool else None,
             "failed": [k for k in _items(details.get("failed")) if k in (*_TOLERANCES, "probe_min_speedup")],
             "errors": _numbers(details.get("errors"), _TOLERANCES),
@@ -257,6 +282,14 @@ def _config_patch(run):
     config = r"verl_rsi_(?:actor|rollout)\.json"
     key = (r'"(?:gpu_memory_utilization|max_num_seqs|ppo_max_token_len_per_gpu|log_prob_max_token_len_per_gpu|'
            r'sglang_npu_graph|sglang_resident|fast_poll)"')
+    cfg = _json(run / "adapter.json")
+    if cfg.get("format_version", 2) != 2:
+        adapter, _ = _public_fields(cfg)
+        if adapter is None:
+            return None
+        branches = scopes(cfg)
+        config = "(?:" + "|".join(re.escape(b.filename) for b in branches) + ")"
+        key = '"(?:' + "|".join(re.escape(k) for b in branches for k in b.knobs) + ')"'
     header = re.compile(
         rf"diff --git a/{config} b/{config}|(?:new|deleted) file mode 100644|"
         rf"index [0-9a-f]+\.\.[0-9a-f]+(?: 100644)?|(?:---|\+\+\+) (?:[ab]/{config}|/dev/null)|"

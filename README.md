@@ -1,6 +1,14 @@
-# HV-RSI
+# PostTrain-RSI
 
-HV-RSI 用来给 **veRL 强化学习训练**做性能调优。它测量一次基线，让两个 Agent 分别尝试改进样本生成和训练组批，再用实际训练结果决定哪些改动能留下。下一轮从已验证的最佳版本出发，参考之前成功和失败的方案继续搜索。
+PostTrain-RSI 把性能调优分成通用内核、任务策略和框架适配器。当前聚焦 **veRL 的 GRPO 训练**，训练后端为 Megatron，昇腾通过 MindSpeed 适配。现有的 `hv-rsi` 命令和 `verl_rsi` 包名保持兼容。
+
+![通用性能调优内核与 RL 适配器](docs/architecture.svg)
+
+[适配器开发指南](docs/adapters.md) · [源码导读](docs/architecture.md) · [当前 veRL 适配器](verl_rsi/adapters/verl.py)
+
+运行 `python3 -m verl_rsi adapters` 可查看本版本包含的适配器。新框架若能提供相同的训练窗口和 RL 指标，可通过适配器接入现有调优、复验和看板流程。仓库目前只包含一个正式适配器。
+
+默认配方先测量基线，让两个 Agent 分别优化样本生成和训练组批，再用独立复验结果选择要保留的改动。下一轮从已验证的最佳版本出发，结合之前的成功和失败记录继续搜索。
 
 ## Quick Start
 
@@ -15,8 +23,8 @@ HV-RSI 用来给 **veRL 强化学习训练**做性能调优。它测量一次基
 先选[配好昇腾 veRL 的容器镜像](docs/ascend.md#1-开机前选镜像)。默认用一个逻辑 NPU、SGLang 和 MindSpeed 适配的 Megatron。下面的命令无需调优模型 API Key。
 
 ```bash
-git clone https://github.com/Blessycat/HV-RSI.git
-cd HV-RSI
+git clone https://github.com/Blessycat/PostTrain-RSI.git
+cd PostTrain-RSI
 export HV_NPUS=0
 export HV_ROLLOUT=sglang
 bash examples/ascend_grpo.sh check
@@ -33,8 +41,8 @@ bash examples/ascend_grpo.sh baseline
 在 Linux、macOS 或 WSL 上准备 Python 3.10+、Git 和 Bash。下面三行命令可以跑完一次离线演示，无需安装依赖、GPU、训练数据或 API 密钥。
 
 ```bash
-git clone https://github.com/Blessycat/HV-RSI.git
-cd HV-RSI
+git clone https://github.com/Blessycat/PostTrain-RSI.git
+cd PostTrain-RSI
 python3 -m verl_rsi quickstart
 ```
 

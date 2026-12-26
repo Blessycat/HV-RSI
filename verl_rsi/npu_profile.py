@@ -13,7 +13,8 @@ from .devices import npu_version, training_paths, validate_npus
 from .evaluation.gate_runner import _invoke
 from .gate import ROOT, git
 from .sglang_plugin import prepare_trial
-from .runner import RESOURCES, check_inputs
+from .adapters.verl import check_inputs
+from .runner import RESOURCES
 
 
 def kernel_window(path: Path):
